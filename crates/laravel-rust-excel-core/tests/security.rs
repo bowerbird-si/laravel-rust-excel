@@ -232,6 +232,7 @@ fn relationships_reject_external_and_invalid_targets() {
             ("relative.xml", r#" TargetMode="External""#),
             ("../sheet.xml", ""),
             ("//evil.xml", ""),
+            ("xl//worksheets/sheet1.xml", ""),
             ("/../etc/passwd", ""),
             ("/C:/sheet.xml", ""),
             ("x\\sheet.xml", ""),
@@ -844,6 +845,27 @@ fn zip_precheck_rejects_trailing_data_and_over_limit_directory_candidates() {
         LimitKind::ZipEntries,
         10,
     );
+
+    // Boundary check covering zip 9.9.0's 65,572-byte search window (> 65,558 bytes from EOF).
+    let mut padded_boundary = valid.clone();
+    set_header_size(&mut padded_boundary, b"PK\x01\x02", 24, 1);
+    let boundary_footer = padded_boundary.len() - 22;
+    padded_boundary[boundary_footer + 8..boundary_footer + 12].copy_from_slice(&[50, 0, 50, 0]);
+    padded_boundary.extend(std::iter::repeat_n(0_u8, 65_542));
+    padded_boundary.extend_from_slice(&valid[footer..]);
+    check_limit(
+        read_book(
+            padded_boundary.clone(),
+            ReaderLimits::default().with_max_zip_entries(10),
+        ),
+        LimitKind::ZipEntries,
+        10,
+    );
+    check_limit(
+        sniff.import_reader(Cursor::new(padded_boundary), None, None),
+        LimitKind::ZipEntries,
+        10,
+    );
 }
 
 #[test]
@@ -928,6 +950,8 @@ fn formula_csv_protects_bom_prefixed_headers_and_data_with_or_without_writer_bom
         "\u{FEFF}\u{FEFF}\t=1+1",
         "\u{FEFF}\r",
         "\u{FEFF}\n@x",
+        "\x0C=1+1",
+        "\u{FEFF}\x0C+1+1",
     ];
     for bom in [false, true] {
         let engine = FastExcelEngine::new().configure_csv(b',', b'"', "UTF-8", bom);

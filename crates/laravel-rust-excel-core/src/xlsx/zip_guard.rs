@@ -32,7 +32,10 @@ fn safe_path(path: &[u8]) -> Result<()> {
 }
 
 pub(super) fn resolve_target(part: &str, target: &str, mode: Option<&str>) -> Result<String> {
-    if mode.is_some_and(|s| s.eq_ignore_ascii_case("external")) || target.contains([':', '%', '#', '?']) {
+    if mode.is_some_and(|s| s.eq_ignore_ascii_case("external"))
+        || target.contains([':', '%', '#', '?'])
+        || target.contains("//")
+    {
         return Err(ExcelError::PathTraversal(target.into()));
     }
     let (directory, target) = match target.strip_prefix('/') {
@@ -129,8 +132,8 @@ impl<R: Read + Seek> GuardedZipArchive<R> {
 }
 
 fn precheck_entry_count<R: Read + Seek>(source: &mut R, length: u64, limit: u64) -> Result<()> {
-    // Match zip's search range, including its extra byte before the longest legal comment.
-    const WINDOW: u64 = 65_536 + 22;
+    // Cover zip 9.9.0's full 65,572-byte EOCD search range (in-memory struct size + 65,535 max comment).
+    const WINDOW: u64 = 65_536 + 64;
     let start = length.saturating_sub(WINDOW);
     source.seek(SeekFrom::Start(start))?;
     let mut tail = Vec::new();

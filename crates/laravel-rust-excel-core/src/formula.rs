@@ -7,7 +7,7 @@ pub fn is_formula_trigger(s: &str) -> bool {
     for ch in s.chars() {
         match ch {
             '=' | '+' | '-' | '@' | '\t' | '\r' => return true,
-            ' ' | '\n' | '\u{FEFF}' => {}
+            ' ' | '\n' | '\x0C' | '\u{FEFF}' => {}
             _ => return false,
         }
     }
