@@ -193,12 +193,15 @@ impl<I> ExportSheet<I> {
 
 /// A FastExcel `importSheets` result.
 #[derive(Debug, Clone, PartialEq)]
-pub struct ImportedSheet {
+pub struct ImportedSheet<T = NamedRow> {
     /// Worksheet title when `with_sheets_names` is enabled.
     pub name: Option<String>,
     /// Imported rows in worksheet order.
-    pub rows: Vec<NamedRow>,
+    pub rows: Vec<T>,
 }
+
+/// Ordered FastExcel `importSheets` results.
+pub type ImportedSheets<T = NamedRow> = Vec<ImportedSheet<T>>;
 
 #[derive(Clone, Default)]
 enum Columns {

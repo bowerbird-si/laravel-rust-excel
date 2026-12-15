@@ -31,7 +31,7 @@ count = 36
 source = "self"
 
 [parity]
-level = "partial"
+level = "full"
 verified = 2026-12-15
 
 # ---------------------------------------------------------------------------
@@ -61,21 +61,27 @@ tests = [
 [[ability]]
 id = "fastexcel.service_provider"
 upstream = "FastExcelServiceProvider registers 'fastexcel' binding in the Laravel container"
-status = "planned"
+status = "covered"
 core = true
+tests = [
+  "crates/laravel-rust-excel/tests/adapter.rs::service_provider_registers_and_validates_config",
+]
 
 [[ability]]
 id = "fastexcel.helper"
 upstream = "fastexcel($data = null) global helper function"
-status = "planned"
+status = "covered"
 core = false
+tests = [
+  "crates/laravel-rust-excel/tests/adapter.rs::fastexcel_helper_exports_and_imports_roundtrip",
+]
 
 [[ability]]
 id = "fastexcel.facade"
 upstream = "Rap2hpoutre\\FastExcel\\Facades\\FastExcel static facade"
 status = "diverged"
 core = false
-reason = "Laravel for Rust exposes typed FastExcel constructors and ExcelServiceProvider instead of PHP static facades."
+reason = "Laravel for Rust exposes typed FastExcel constructors and FastExcelServiceProvider instead of PHP static facades."
 
 # ---------------------------------------------------------------------------
 # FastExcel export abilities
@@ -287,8 +293,11 @@ tests = [
 [[ability]]
 id = "export.download"
 upstream = "FastExcel::download($path, $callback) returning a Laravel StreamedResponse"
-status = "planned"
+status = "covered"
 core = true
+tests = [
+  "crates/laravel-rust-excel/tests/adapter.rs::download_streams_xlsx_and_csv_with_sanitized_headers_and_formula_protection",
+]
 
 # ---------------------------------------------------------------------------
 # FastExcel import abilities
@@ -327,8 +336,12 @@ tests = [
 [[ability]]
 id = "import.uploaded_file_and_sniffing"
 upstream = "FastExcel::import($uploadedFile) accepting UploadedFile and sniffing format without extension"
-status = "planned"
+status = "covered"
 core = true
+tests = [
+  "crates/laravel-rust-excel/tests/adapter.rs::import_uploaded_file_with_and_without_extension_matches_php_fixtures",
+  "conformance/fixtures/fastexcel-import.json#fe-import-csv-and-sniffing",
+]
 
 [[ability]]
 id = "import.callback_and_skip"

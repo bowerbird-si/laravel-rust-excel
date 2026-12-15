@@ -1,0 +1,33 @@
+[package]
+name = "laravel-rust-excel-fuzz"
+version = "0.0.0"
+publish = false
+edition = "2024"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+laravel-rust-excel-core = { path = "../crates/laravel-rust-excel-core" }
+
+[[bin]]
+name = "parse_xlsx"
+path = "fuzz_targets/parse_xlsx.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "parse_csv"
+path = "fuzz_targets/parse_csv.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "parse_helpers"
+path = "fuzz_targets/parse_helpers.rs"
+test = false
+doc = false
+bench = false

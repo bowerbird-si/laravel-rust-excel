@@ -657,3 +657,26 @@ fn even_unreferenced_xml_parts_cannot_declare_entities() {
         assert!(matches!(result, Err(ExcelError::UnsafeXml)), "{name}: {result:?}");
     }
 }
+
+#[path = "../../../fuzz/src/lib.rs"]
+mod fuzz_inputs;
+
+#[test]
+fn fuzz_corpus_seeds_do_not_panic() {
+    let corpus = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fuzz/corpus");
+    for target in ok(std::fs::read_dir(corpus)) {
+        let target = ok(target);
+        let parse = match target.file_name().to_str() {
+            Some("parse_xlsx") => fuzz_inputs::parse_xlsx,
+            Some("parse_csv") => fuzz_inputs::parse_csv,
+            Some("parse_helpers") => fuzz_inputs::parse_helpers,
+            other => panic!("missing parser for corpus {other:?}"),
+        };
+        let mut count = 0;
+        for seed in ok(std::fs::read_dir(target.path())) {
+            parse(&ok(std::fs::read(ok(seed).path())));
+            count += 1;
+        }
+        assert!(count > 0, "empty corpus: {}", target.path().display());
+    }
+}
