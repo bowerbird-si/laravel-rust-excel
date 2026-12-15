@@ -1,6 +1,6 @@
 /target
-Cargo.lock
-conformance/php/vendor/
-conformance/php-openspout/vendor/
-fuzz/target/
-fuzz/artifacts/
+/conformance/php/vendor/
+/conformance/php-openspout/vendor/
+/fuzz/target/
+/fuzz/artifacts/
+/fuzz/corpus/*/.*
