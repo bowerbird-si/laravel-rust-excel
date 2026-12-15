@@ -1,0 +1,20 @@
+[package]
+name = "laravel-rust-excel"
+description = "Rust port of rap2hpoutre/fast-excel: streaming XLSX and CSV import and export for Laravel. Community package, not affiliated with Laravel."
+documentation = "https://docs.rs/laravel-rust-excel"
+readme = "README.md"
+keywords = ["laravel", "excel", "fast-excel", "rap2hpoutre"]
+categories = ["web-programming"]
+include = ["src/**", "examples/**", "README.md", "LICENSE", "NOTICE", "Cargo.toml"]
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+authors.workspace = true
+
+[dependencies]
+
+[lints]
+workspace = true
