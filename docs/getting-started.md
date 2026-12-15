@@ -10,13 +10,13 @@ Install `laravel-rust-excel`, register `FastExcelServiceProvider`, and export an
 ## Install
 
 ```shellscript
-cargo add --git https://github.com/bowerbird-si/laravel-rust-excel laravel-rust-excel
+cargo add laravel-rust-excel@0.1
 ```
 
 For framework-free usage without `laravel-rust`:
 
 ```shellscript
-cargo add --git https://github.com/bowerbird-si/laravel-rust-excel laravel-rust-excel-core
+cargo add laravel-rust-excel-core@0.1
 ```
 
 ## Register the service provider
