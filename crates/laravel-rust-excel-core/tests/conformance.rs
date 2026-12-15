@@ -4,7 +4,8 @@ use std::{fs, io::Cursor, path::PathBuf};
 
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use laravel_rust_excel_core::{
-    Cell, CellValue, ColumnFormat, ExportSheet, FastExcelEngine, NamedRow, Row, RowInput, SpreadsheetFormat,
+    Cell, CellValue, ColumnFormat, ExcelDateTime, ExcelDuration, ExportSheet, FastExcelEngine, NamedRow, Row,
+    RowInput, SpreadsheetFormat,
     csv::{CsvReadOptions, CsvReader, CsvWriteOptions, CsvWriter},
     style::{BorderName, BorderStyle, BorderWidth, CellAlignment, CellVerticalAlignment, Color, Style},
     xlsx::{
@@ -336,6 +337,11 @@ fn xlsx_cell_types_and_literal_formulas() {
 }
 
 #[test]
+fn xlsx_package_root_relationships() {
+    read_check_roundtrip(&Case::new(XLSX, "xlsx-package-root-rels"), "sheets", open_opts());
+}
+
+#[test]
 fn xlsx_shared_strings() {
     read_check_roundtrip(&Case::new(XLSX, "xlsx-shared-strings"), "sheets", open_opts());
 }
@@ -510,6 +516,32 @@ fn csv_bom_and_rfc4180_quoting() {
         CsvReadOptions::default(),
         CsvWriteOptions::default(),
         &case.data["rows"],
+    );
+}
+
+#[test]
+fn csv_typed_cells() {
+    let case = Case::new(CSV, "csv-typed-cells");
+    let date = ExcelDateTime::from_ymd_hms(2026, 3, 15, 14, 30, 45)
+        .unwrap_or_else(|| panic!("{}: invalid fixture date", case.id));
+    let mut options = CsvWriteOptions::default();
+    options.should_add_bom = false;
+    options.escape_formulas = false;
+    let mut writer = case.ok(CsvWriter::new(Vec::new(), options));
+    case.ok(writer.write_row(&Row::from_values(
+        ["BoolT", "BoolF", "DateTime", "Duration"].map(|s| CellValue::String(s.into())),
+    )));
+    case.ok(writer.write_row(&Row::from_values([
+        CellValue::Bool(true),
+        CellValue::Bool(false),
+        CellValue::DateTime(date),
+        CellValue::DateInterval(ExcelDuration::from_seconds(9_015)),
+    ])));
+    let bytes = case.ok(writer.finish());
+    case.eq(bytes.clone(), case.base64(&case.data["raw_base64"]));
+    case.eq(
+        rows_json(&csv_rows(&case, bytes, CsvReadOptions::default())),
+        case.data["rows"].clone(),
     );
 }
 
@@ -1045,8 +1077,21 @@ fn fastexcel_import_sheet_selection_and_context() {
             (true, "import_sheets_with_context"),
         ] {
             let base = FastExcelEngine::new().with_sheets_names();
-            let engine = if context { base.with_sheet_context() } else { base };
-            let sheets = sheets(engine)
+            let sheets = if context {
+                case.ok(base.with_sheet_context().import_sheets_reader_with(
+                    Cursor::new(&bytes),
+                    None,
+                    None,
+                    |sheet, row| {
+                        let mut fields = row.into_vec();
+                        fields.push(("_sheet".into(), CellValue::String(sheet.into())));
+                        Some(NamedRow::new(fields))
+                    },
+                ))
+            } else {
+                sheets(base)
+            };
+            let sheets = sheets
                 .into_iter()
                 .map(|sheet| {
                     (

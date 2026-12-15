@@ -6,15 +6,15 @@ use std::{
 };
 
 use laravel_rust_excel_core::{
-    Cell, CellValue, ExcelError, FastExcelEngine, LimitKind, ReaderLimits, Result, Row, RowInput,
-    SpreadsheetFormat,
+    Cell, CellValue, ExcelError, ExportSheet, FastExcelEngine, LimitKind, ReaderLimits, Result, Row,
+    RowInput, SpreadsheetFormat,
     csv::{CsvReadOptions, CsvReader, CsvWriteOptions, CsvWriter},
     format::{
         column_index_to_letters, column_ref_to_index, detect_format_from_hints, detect_format_from_path,
     },
     formula::is_formula_trigger,
     fs_guard::open_regular_file,
-    xlsx::{XlsxReadOptions, XlsxReader, XlsxWriteOptions, XlsxWriter},
+    xlsx::{SheetMetadata, XlsxReadOptions, XlsxReader, XlsxWriteOptions, XlsxWriter},
 };
 use zip::{CompressionMethod, ZipWriter, write::SimpleFileOptions};
 
@@ -98,6 +98,8 @@ fn exact_reader_limit_defaults() {
     assert_eq!(limits.max_styles(), 65_536);
     assert_eq!(limits.max_sheets(), 256);
     assert_eq!(limits.max_xml_depth(), 64);
+    assert_eq!(limits.max_materialized_bytes(), 64 * 1024 * 1024);
+    assert_eq!(limits.max_materialized_cells(), 5_000_000);
 }
 
 #[test]
@@ -229,7 +231,9 @@ fn relationships_reject_external_and_invalid_targets() {
             ("https://example.invalid/sheet.xml", r#" TargetMode="External""#),
             ("relative.xml", r#" TargetMode="External""#),
             ("../sheet.xml", ""),
-            ("/xl/sheet.xml", ""),
+            ("//evil.xml", ""),
+            ("/../etc/passwd", ""),
+            ("/C:/sheet.xml", ""),
             ("x\\sheet.xml", ""),
             ("C:/sheet.xml", ""),
             ("%2e%2e/x.xml", ""),
@@ -643,6 +647,8 @@ fn even_unreferenced_xml_parts_cannot_declare_entities() {
     for name in [
         "docProps/core.xml",
         "unreferenced.xml",
+        "unreferenced.XML",
+        "unreferenced.ReLs",
         "xl/worksheets/_rels/sheet1.xml.rels",
     ] {
         let dirty = br#"<!DOCTYPE n [<!ENTITY x "data">]><n/>"#;
@@ -679,4 +685,292 @@ fn fuzz_corpus_seeds_do_not_panic() {
         }
         assert!(count > 0, "empty corpus: {}", target.path().display());
     }
+}
+
+#[test]
+fn materialized_budgets_include_shared_headers_padded_rows_and_all_sheets() {
+    let width = 32;
+    let count = 12;
+    let headers: Vec<_> = (0..width)
+        .map(|i| format!("column {i} {}", "x".repeat(32)))
+        .collect();
+    let csv = format!("{}\n{}", headers.join(","), "1\n".repeat(count));
+    let rows = || {
+        std::iter::once(RowInput::positional(
+            headers.iter().cloned().map(CellValue::String),
+        ))
+        .chain(std::iter::repeat_n(
+            RowInput::positional([CellValue::Int(1)]),
+            count,
+        ))
+    };
+    let engine = FastExcelEngine::new();
+    let writer = FastExcelEngine::new().without_headers();
+    let xlsx = ok(writer.export_sheets_writer(
+        Cursor::new(Vec::new()),
+        SpreadsheetFormat::Xlsx,
+        [
+            ExportSheet::named("First", rows()),
+            ExportSheet::named("Second", rows()),
+        ],
+    ))
+    .into_inner();
+
+    for bytes in [csv.as_bytes(), &xlsx] {
+        let import = |limits| {
+            engine
+                .clone()
+                .limits(limits)
+                .import_reader(Cursor::new(bytes), None, None)
+        };
+        let imported = ok(import(ReaderLimits::default()));
+        assert_eq!(imported.len(), count);
+        assert_eq!(imported[0].len(), width);
+        assert!(!imported[0].is_empty());
+        assert_eq!(imported[0].values().last(), Some(&CellValue::Empty));
+        let first = imported[0].keys().next().unwrap_or_default();
+        let second = imported[1].keys().next().unwrap_or_default();
+        assert_eq!(first, headers[0]);
+        assert!(std::ptr::eq(first, second));
+
+        check_limit(
+            import(ReaderLimits::default().with_max_materialized_bytes(5_000)),
+            LimitKind::MaxMaterializedBytes,
+            5_000,
+        );
+        check_limit(
+            import(ReaderLimits::default().with_max_materialized_cells(100)),
+            LimitKind::MaxMaterializedCells,
+            100,
+        );
+    }
+
+    let import_book = |limits| {
+        engine
+            .clone()
+            .limits(limits)
+            .import_sheets_reader(Cursor::new(&xlsx), None, None)
+    };
+    let cell_cap = (width * (count + 1)) as u64;
+    let limits = ReaderLimits::default().with_max_materialized_cells(cell_cap);
+    assert_eq!(
+        ok(engine
+            .clone()
+            .limits(limits)
+            .import_reader(Cursor::new(&xlsx), None, None))
+        .len(),
+        count
+    );
+    check_limit(import_book(limits), LimitKind::MaxMaterializedCells, cell_cap);
+
+    let byte_cap = 28_000;
+    let limits = ReaderLimits::default().with_max_materialized_bytes(byte_cap);
+    let single =
+        ok(writer.export_writer(Cursor::new(Vec::new()), SpreadsheetFormat::Xlsx, rows())).into_inner();
+    assert_eq!(
+        ok(engine
+            .clone()
+            .limits(limits)
+            .import_sheets_reader(Cursor::new(single), None, None))
+        .len(),
+        1
+    );
+    check_limit(import_book(limits), LimitKind::MaxMaterializedBytes, byte_cap);
+}
+
+#[test]
+fn materialized_budget_covers_transpose_and_leaves_lazy_import_streaming() {
+    let bytes = b"A,B,C\n1\n2\n";
+    let engine = FastExcelEngine::new().limits(ReaderLimits::default().with_max_materialized_cells(9));
+    assert_eq!(ok(engine.import_reader(Cursor::new(bytes), None, None)).len(), 2);
+    check_limit(
+        engine
+            .clone()
+            .transpose()
+            .import_reader(Cursor::new(bytes), None, None),
+        LimitKind::MaxMaterializedCells,
+        9,
+    );
+    let engine = engine.limits(ReaderLimits::default().with_max_materialized_cells(1));
+    check_limit(
+        engine.import_reader_with(Cursor::new(bytes), None, None, Some),
+        LimitKind::MaxMaterializedCells,
+        1,
+    );
+    assert_eq!(
+        ok(engine.import_lazy_reader(Cursor::new(bytes), None, None)).count(),
+        2
+    );
+}
+
+#[test]
+fn zip_precheck_rejects_trailing_data_and_over_limit_directory_candidates() {
+    let valid = workbook(None);
+    let mut trailing = valid.clone();
+    trailing.extend_from_slice(b"trailing");
+    assert!(matches!(
+        read_book(trailing, ReaderLimits::default()),
+        Err(ExcelError::InvalidFormat(_))
+    ));
+
+    let mut ambiguous = valid.clone();
+    ambiguous.extend_from_slice(&valid[valid.len() - 22..]);
+    assert!(matches!(
+        read_book(ambiguous, ReaderLimits::default()),
+        Err(ExcelError::InvalidFormat(_))
+    ));
+
+    let mut commented = valid.clone();
+    let len = commented.len();
+    commented[len - 2..].copy_from_slice(&7_u16.to_le_bytes());
+    commented.extend_from_slice(b"comment");
+    assert_eq!(ok(read_book(commented, ReaderLimits::default())).len(), 1);
+
+    // A second candidate ending at EOF cannot hide a prior oversized directory.
+    // The broken central header also proves the quota trips before parsing that directory.
+    let mut forged = valid.clone();
+    set_header_size(&mut forged, b"PK\x01\x02", 24, 1);
+    let footer = forged.len() - 22;
+    forged[footer + 8..footer + 12].copy_from_slice(&[50, 0, 50, 0]);
+    forged.extend_from_slice(&valid[footer..]);
+    check_limit(
+        read_book(forged.clone(), ReaderLimits::default().with_max_zip_entries(10)),
+        LimitKind::ZipEntries,
+        10,
+    );
+    let sniff = FastExcelEngine::new().limits(ReaderLimits::default().with_max_zip_entries(10));
+    check_limit(
+        sniff.import_reader(Cursor::new(forged), None, None),
+        LimitKind::ZipEntries,
+        10,
+    );
+}
+
+#[test]
+fn zip64_precheck_checks_the_locator_entry_count() {
+    let mut bytes = workbook(None);
+    let footer_offset = bytes.len() - 22;
+    let mut footer = bytes.split_off(footer_offset);
+    let size = u32::from_le_bytes(ok(footer[12..16].try_into()));
+    let start = u32::from_le_bytes(ok(footer[16..20].try_into()));
+    bytes.extend_from_slice(b"PK\x06\x06");
+    bytes.extend_from_slice(&44_u64.to_le_bytes());
+    bytes.extend_from_slice(&[45, 0, 45, 0]);
+    bytes.extend_from_slice(&[0; 8]);
+    let counts = bytes.len();
+    for field in [5, 5, u64::from(size), u64::from(start)] {
+        bytes.extend_from_slice(&field.to_le_bytes());
+    }
+    bytes.extend_from_slice(b"PK\x06\x07");
+    bytes.extend_from_slice(&0_u32.to_le_bytes());
+    bytes.extend_from_slice(&(footer_offset as u64).to_le_bytes());
+    bytes.extend_from_slice(&1_u32.to_le_bytes());
+    footer[8..20].fill(0xff);
+    bytes.extend_from_slice(&footer);
+    assert_eq!(ok(read_book(bytes.clone(), ReaderLimits::default())).len(), 1);
+
+    bytes[counts..counts + 8].copy_from_slice(&50_u64.to_le_bytes());
+    bytes[counts + 8..counts + 16].copy_from_slice(&50_u64.to_le_bytes());
+    check_limit(
+        read_book(bytes, ReaderLimits::default().with_max_zip_entries(10)),
+        LimitKind::ZipEntries,
+        10,
+    );
+}
+
+#[test]
+fn duplicate_resolved_worksheet_targets_are_rejected_on_open() {
+    let aliases = RELS.replace(
+        "</Relationships>",
+        r#"<Relationship Id="alias" Type="worksheet" Target="/xl/worksheets/./sheet1.xml"/></Relationships>"#,
+    );
+    for id in ["w1", "alias"] {
+        let xml = WORKBOOK.replace(
+            "</sheets>",
+            &format!(r#"<sheet name="Second" r:id="{id}"/></sheets>"#),
+        );
+        let entries = VALID.into_iter().map(|(name, data)| {
+            let data = match name {
+                "xl/workbook.xml" => &xml,
+                "xl/_rels/workbook.xml.rels" => &aliases,
+                _ => data,
+            };
+            (name, data.as_bytes())
+        });
+        let result = XlsxReader::new(
+            Cursor::new(make_zip(entries, CompressionMethod::Stored)),
+            XlsxReadOptions::default(),
+        );
+        assert!(
+            matches!(result, Err(ExcelError::InvalidFormat(message)) if message == "duplicate worksheet target")
+        );
+    }
+}
+
+#[test]
+fn staging_limit_is_cumulative_and_fails_during_row_writing() {
+    let mut options = XlsxWriteOptions::default();
+    options.max_staging_bytes = Some(100);
+    let mut writer = XlsxWriter::new(Cursor::new(Vec::new()), options);
+    let row = Row::from_values([CellValue::String("small".into())]);
+    ok(writer.write_row(&row));
+    ok(writer.start_sheet(SheetMetadata::new("Second")));
+    check_limit(writer.write_row(&row), LimitKind::TotalUncompressedBytes, 100);
+    check_limit(writer.write_row(&row), LimitKind::TotalUncompressedBytes, 100);
+    check_limit(writer.finish(), LimitKind::TotalUncompressedBytes, 100);
+}
+
+#[test]
+fn formula_csv_protects_bom_prefixed_headers_and_data_with_or_without_writer_bom() {
+    let triggers = [
+        "\u{FEFF}=1+1",
+        " \u{FEFF} +1+1",
+        "\u{FEFF}\u{FEFF}\t=1+1",
+        "\u{FEFF}\r",
+        "\u{FEFF}\n@x",
+    ];
+    for bom in [false, true] {
+        let engine = FastExcelEngine::new().configure_csv(b',', b'"', "UTF-8", bom);
+        for trigger in triggers {
+            let escaped = CellValue::String(format!("'{trigger}"));
+            let input = RowInput::named([(trigger, Cell::new(CellValue::String(trigger.into())))]);
+            let rows = ok(engine.export_writer(Cursor::new(Vec::new()), SpreadsheetFormat::Csv, [input]))
+                .into_inner();
+            assert_eq!(rows.starts_with(b"\xef\xbb\xbf"), bom);
+            for row in ok(read_csv(&rows, ReaderLimits::default())) {
+                assert_eq!(row.cells[0].value, escaped);
+            }
+            let input = RowInput::positional([
+                Cell::new(CellValue::String(trigger.into())),
+                Cell::formula("=1+1"),
+            ]);
+            let rows = ok(engine.clone().transpose().without_headers().export_writer(
+                Cursor::new(Vec::new()),
+                SpreadsheetFormat::Csv,
+                [input],
+            ))
+            .into_inner();
+            assert_eq!(rows.starts_with(b"\xef\xbb\xbf"), bom);
+            let rows = ok(read_csv(&rows, ReaderLimits::default()));
+            assert_eq!(rows[0].cells[0].value, escaped);
+            assert_eq!(rows[1].cells[0].value, CellValue::String("'=1+1".into()));
+        }
+    }
+    assert!(!is_formula_trigger("\u{FEFF} ordinary"));
+}
+
+#[test]
+fn custom_number_format_codes_have_a_dedicated_length_cap() {
+    let code = "y".repeat(1025);
+    let styles = format!(
+        r#"<styleSheet><numFmts><numFmt numFmtId="164" formatCode="{code}"/></numFmts><cellXfs><xf numFmtId="164"/></cellXfs></styleSheet>"#
+    );
+    check_limit(
+        read_book(
+            workbook(Some(("xl/styles.xml", &styles))),
+            ReaderLimits::default(),
+        ),
+        LimitKind::CellBytes,
+        1024,
+    );
 }

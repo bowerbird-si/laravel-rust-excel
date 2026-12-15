@@ -33,6 +33,9 @@ impl DownloadFile {
         filename: String,
         mime: &str,
     ) -> Result<Download> {
+        if let Err(error @ ExcelError::LimitExceeded { .. }) = result {
+            return Err(error);
+        }
         if self.exceeded {
             return Err(ExcelError::LimitExceeded {
                 kind: LimitKind::ArchiveBytes,

@@ -9,6 +9,7 @@ cargo-fuzz = true
 
 [dependencies]
 libfuzzer-sys = "0.4"
+zip = { version = "9", default-features = false }
 laravel-rust-excel-core = { path = "../crates/laravel-rust-excel-core" }
 
 [[bin]]

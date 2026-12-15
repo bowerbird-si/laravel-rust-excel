@@ -153,19 +153,20 @@ pub(super) fn builtin_format(id: u32) -> Option<&'static str> {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum FormatToken<'a> {
-    Field(u8, usize),
-    Elapsed(u8, usize),
+enum FormatToken {
+    Field(u8, u16),
+    Elapsed(u8, u16),
     AmPm(bool),
-    Literal(&'a str),
+    Literal { start: u16, len: u16 },
 }
 
-fn tokens(mut format: &str) -> impl Iterator<Item = FormatToken<'_>> + Clone {
+fn tokens(code: &str) -> impl Iterator<Item = FormatToken> + '_ {
+    let mut format = code;
     std::iter::from_fn(move || {
         loop {
             let first = format.chars().next()?;
             let rest = &format[first.len_utf8()..];
-            let literal = &format[..first.len_utf8()];
+            let start = (code.len() - format.len()) as u16;
             let prefix = |marker: &str| {
                 format
                     .get(..marker.len())
@@ -185,13 +186,19 @@ fn tokens(mut format: &str) -> impl Iterator<Item = FormatToken<'_>> + Clone {
                 '"' => {
                     let end = rest.find('"').unwrap_or(rest.len());
                     format = rest.get(end + 1..).unwrap_or_default();
-                    return Some(FormatToken::Literal(&rest[..end]));
+                    return Some(FormatToken::Literal {
+                        start: start + 1,
+                        len: end as u16,
+                    });
                 }
                 '\\' | '_' | '*' => {
                     if let Some(ch) = rest.chars().next() {
                         format = &rest[ch.len_utf8()..];
                         if first == '\\' {
-                            return Some(FormatToken::Literal(&rest[..ch.len_utf8()]));
+                            return Some(FormatToken::Literal {
+                                start: start + 1,
+                                len: ch.len_utf8() as u16,
+                            });
                         }
                     }
                 }
@@ -203,7 +210,10 @@ fn tokens(mut format: &str) -> impl Iterator<Item = FormatToken<'_>> + Clone {
                         && matches!(symbol.to_ascii_lowercase(), b'h' | b'm' | b's')
                         && value.bytes().all(|b| b.eq_ignore_ascii_case(&symbol))
                     {
-                        return Some(FormatToken::Elapsed(symbol.to_ascii_lowercase(), value.len()));
+                        return Some(FormatToken::Elapsed(
+                            symbol.to_ascii_lowercase(),
+                            value.len() as u16,
+                        ));
                     }
                 }
                 c @ ('y' | 'm' | 'd' | 'h' | 's') => {
@@ -212,9 +222,14 @@ fn tokens(mut format: &str) -> impl Iterator<Item = FormatToken<'_>> + Clone {
                         .take_while(|b| b.to_ascii_lowercase() == c as u8)
                         .count();
                     format = &rest[n - 1..];
-                    return Some(FormatToken::Field(c as u8, n));
+                    return Some(FormatToken::Field(c as u8, n as u16));
                 }
-                _ => return Some(FormatToken::Literal(literal)),
+                _ => {
+                    return Some(FormatToken::Literal {
+                        start,
+                        len: first.len_utf8() as u16,
+                    });
+                }
             }
         }
     })
@@ -227,19 +242,48 @@ pub(super) enum DateFormat {
     Other,
 }
 
-pub(super) fn classify(format: &str) -> DateFormat {
-    if format.eq_ignore_ascii_case("general") {
-        return DateFormat::Other;
-    }
-    let mut result = DateFormat::Other;
-    for token in tokens(format) {
-        match token {
-            FormatToken::Elapsed(..) => return DateFormat::Duration,
-            FormatToken::Field(..) | FormatToken::AmPm(_) => result = DateFormat::DateTime,
-            FormatToken::Literal(_) => {}
+pub(super) const MAX_FORMAT_CODE_BYTES: u64 = 1024;
+
+pub(super) struct FormatCode {
+    pub(super) code: std::borrow::Cow<'static, str>,
+    pub(super) kind: DateFormat,
+    pattern: Option<FormatPattern>,
+}
+
+struct FormatPattern {
+    tokens: Vec<FormatToken>,
+    twelve_hour: bool,
+}
+
+impl FormatCode {
+    pub(super) fn new(code: impl Into<std::borrow::Cow<'static, str>>, render: bool) -> Self {
+        let code = code.into();
+        let mut kind = DateFormat::Other;
+        let mut pattern = render.then(|| FormatPattern {
+            tokens: Vec::new(),
+            twelve_hour: false,
+        });
+        for token in tokens(&code) {
+            match token {
+                FormatToken::Elapsed(..) => kind = DateFormat::Duration,
+                FormatToken::Field(..) | FormatToken::AmPm(_) if kind == DateFormat::Other => {
+                    kind = DateFormat::DateTime;
+                }
+                _ => {}
+            }
+            if let Some(pattern) = &mut pattern {
+                pattern.twelve_hour |= matches!(token, FormatToken::AmPm(_));
+                pattern.tokens.push(token);
+            }
         }
+        Self { code, kind, pattern }
     }
-    result
+
+    pub(super) fn render(&self, date: ExcelDateTime) -> String {
+        self.pattern
+            .as_ref()
+            .map_or_else(|| date.to_string(), |pattern| render(date, &self.code, pattern))
+    }
 }
 
 const WEEKDAYS_SHORT: [&str; 7] = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -270,16 +314,15 @@ const MONTHS_LONG: [&str; 12] = [
     "December",
 ];
 
-pub(super) fn render(date: ExcelDateTime, format: &str) -> String {
+fn render(date: ExcelDateTime, format: &str, pattern: &FormatPattern) -> String {
     use std::fmt::Write as _;
-    let twelve_hour = tokens(format).any(|t| matches!(t, FormatToken::AmPm(_)));
-    let mut next = tokens(format).peekable();
+    let mut next = pattern.tokens.iter().copied();
     let mut previous = 0;
     let mut out = String::new();
     while let Some(token) = next.next() {
         let (letter, count) = match token {
-            FormatToken::Literal(s) => {
-                out.push_str(s);
+            FormatToken::Literal { start, len } => {
+                out.push_str(&format[usize::from(start)..usize::from(start) + usize::from(len)]);
                 continue;
             }
             FormatToken::AmPm(long) => {
@@ -308,12 +351,12 @@ pub(super) fn render(date: ExcelDateTime, format: &str) -> String {
                 continue;
             }
             b'd' => i32::from(date.day()),
-            b'h' if twelve_hour => i32::from(date.hour12().1),
+            b'h' if pattern.twelve_hour => i32::from(date.hour12().1),
             b'h' => i32::from(date.hour()),
             b's' => i32::from(date.second()),
             b'm' if previous == b'h'
                 || matches!(
-                    next.clone().find(|t| !matches!(t, FormatToken::Literal(_))),
+                    next.clone().find(|t| !matches!(t, FormatToken::Literal { .. })),
                     Some(FormatToken::Field(b's', _))
                 ) =>
             {

@@ -3,11 +3,13 @@ use std::{
     fs::File,
     io::{Read, Seek, Write},
     path::Path,
+    sync::Arc,
 };
 
 use crate::{
-    Cell, CellValue, ExcelError, ReaderLimits, Result, Row, SpreadsheetFormat,
+    Cell, CellValue, ExcelError, LimitKind, ReaderLimits, Result, Row, SpreadsheetFormat,
     csv::{CsvReadOptions, CsvReader, CsvWriteOptions, CsvWriter},
+    error::check,
     format::{column_ref_to_index, detect_format_from_path, detect_with_limits},
     fs_guard::open_regular_file,
     style::Style,
@@ -17,43 +19,55 @@ use crate::{
 /// A FastExcel associative row whose keys retain worksheet order.
 #[derive(Debug, Default, Clone, PartialEq)]
 pub struct NamedRow {
-    values: Vec<(String, CellValue)>,
+    keys: Arc<[String]>,
+    values: Vec<CellValue>,
     label: Option<String>,
 }
 
 impl NamedRow {
     /// Creates a row from ordered key-value pairs.
     pub fn new(values: impl IntoIterator<Item = (impl Into<String>, CellValue)>) -> Self {
+        let (keys, values): (Vec<_>, _) = values.into_iter().map(|(key, value)| (key.into(), value)).unzip();
         Self {
-            values: values
-                .into_iter()
-                .map(|(key, value)| (key.into(), value))
-                .collect(),
+            keys: keys.into(),
+            values,
             label: None,
         }
     }
 
     /// Looks up a column by its header.
     pub fn get(&self, key: &str) -> Option<&CellValue> {
-        self.values
-            .iter()
-            .find(|(name, _)| name == key)
-            .map(|(_, value)| value)
+        self.iter().find(|(name, _)| *name == key).map(|(_, value)| value)
     }
 
     /// Returns column keys in worksheet order.
     pub fn keys(&self) -> impl Iterator<Item = &str> {
-        self.values.iter().map(|(key, _)| key.as_str())
+        self.keys.iter().map(String::as_str)
+    }
+
+    /// Returns cell values in worksheet order.
+    pub fn values(&self) -> impl Iterator<Item = &CellValue> {
+        self.values.iter()
+    }
+
+    /// Returns the number of cells in the row, including empty cells.
+    pub fn len(&self) -> usize {
+        self.values.len()
+    }
+
+    /// Returns whether the row has no cells.
+    pub fn is_empty(&self) -> bool {
+        self.values.is_empty()
     }
 
     /// Returns key-value pairs in worksheet order.
     pub fn iter(&self) -> impl Iterator<Item = (&str, &CellValue)> {
-        self.values.iter().map(|(key, value)| (key.as_str(), value))
+        self.keys().zip(self.values())
     }
 
     /// Consumes the row into its ordered key-value pairs.
     pub fn into_vec(self) -> Vec<(String, CellValue)> {
-        self.values
+        self.keys.iter().cloned().zip(self.values).collect()
     }
 
     /// Reports the original column name for a transposed import row.
@@ -219,7 +233,6 @@ pub struct FastExcelEngine {
     selector: SheetSelector,
     headers: bool,
     named_sheets: bool,
-    context: bool,
     transpose: bool,
     start_row: usize,
     header_row: Option<usize>,
@@ -247,7 +260,6 @@ impl Default for FastExcelEngine {
             selector: SheetSelector::Index(1),
             headers: true,
             named_sheets: false,
-            context: false,
             transpose: false,
             start_row: 1,
             header_row: None,
@@ -295,9 +307,10 @@ impl FastExcelEngine {
         self
     }
 
-    /// Adds the `_sheet` key to imported rows, like FastExcel `withSheetContext`.
-    pub fn with_sheet_context(mut self) -> Self {
-        self.context = true;
+    /// Offers FastExcel's `withSheetContext` calling convention.
+    ///
+    /// Rust sheet callbacks already receive the worksheet name as their first argument.
+    pub fn with_sheet_context(self) -> Self {
         self
     }
 
@@ -520,7 +533,8 @@ impl FastExcelEngine {
                 .collect());
         }
         let mut callback = callback;
-        self.selected_rows(reader, extension, mime)?
+        let mut budget = MaterializedBudget::new(self.xlsx_read.limits);
+        self.selected_rows(reader, extension, mime, Some(&mut budget))?
             .filter_map(|row| match row {
                 Ok(row) => callback(row).map(Ok),
                 Err(error) => Some(Err(error)),
@@ -534,10 +548,11 @@ impl FastExcelEngine {
         extension: Option<&str>,
         mime: Option<&str>,
     ) -> Result<Vec<NamedRow>> {
+        let mut budget = MaterializedBudget::new(self.xlsx_read.limits);
         let rows = self
-            .selected_rows(reader, extension, mime)?
+            .selected_rows(reader, extension, mime, Some(&mut budget))?
             .collect::<Result<Vec<_>>>()?;
-        Ok(self.transpose_import(rows))
+        self.transpose_import(rows, &mut budget)
     }
 
     /// Opens a streaming import, like FastExcel `importLazy`.
@@ -556,7 +571,7 @@ impl FastExcelEngine {
         if self.transpose {
             return Err(ExcelError::UnsupportedFeature("transposing a lazy import".into()));
         }
-        self.selected_rows(reader, extension, mime)
+        self.selected_rows(reader, extension, mime, None)
     }
 
     /// Lazily applies a FastExcel callback and skips `None` results.
@@ -584,15 +599,40 @@ impl FastExcelEngine {
     /// Imports all sheets from a stream in their original order.
     pub fn import_sheets_reader<R: Read + Seek>(
         &self,
-        mut reader: R,
+        reader: R,
         extension: Option<&str>,
         mime: Option<&str>,
     ) -> Result<Vec<ImportedSheet>> {
+        self.import_sheets_reader_with(reader, extension, mime, |_, row| Some(row))
+    }
+
+    /// Maps FastExcel `importSheets` rows with their worksheet name, skipping `None`.
+    ///
+    /// For example, `|sheet, row| Some((sheet.to_owned(), row))` retains sheet context.
+    pub fn import_sheets_reader_with<R: Read + Seek, T>(
+        &self,
+        mut reader: R,
+        extension: Option<&str>,
+        mime: Option<&str>,
+        mut callback: impl FnMut(&str, NamedRow) -> Option<T>,
+    ) -> Result<ImportedSheets<T>> {
         let format = self.detect(&mut reader, extension, mime)?;
+        let mut budget = MaterializedBudget::new(self.limits_for(format));
+        let mut collect = |rows, name: &str| -> Result<ImportedSheet<T>> {
+            budget.charge(0, size_of::<ImportedSheet<T>>() + name.len())?;
+            let rows = self
+                .map_rows(rows, Some(&mut budget))
+                .collect::<Result<Vec<_>>>()?;
+            let rows = self.transpose_import(rows, &mut budget)?;
+            Ok(ImportedSheet {
+                name: self.named_sheets.then(|| name.into()),
+                rows: rows.into_iter().filter_map(|row| callback(name, row)).collect(),
+            })
+        };
         match format {
             SpreadsheetFormat::Csv => {
                 let rows = CsvReader::new(reader, self.csv_read.clone())?;
-                Ok(vec![self.collect_sheet(Box::new(rows), "Sheet1")?])
+                Ok(vec![collect(Box::new(rows) as RawRows<'_>, "Sheet1")?])
             }
             SpreadsheetFormat::Xlsx => {
                 let mut workbook = XlsxReader::new(reader, self.xlsx_read.clone())?;
@@ -600,7 +640,7 @@ impl FastExcelEngine {
                 for index in 0..workbook.sheets().len() {
                     let sheet = workbook.open_sheet(index, false)?;
                     let name = sheet.metadata().name.clone();
-                    sheets.push(self.collect_sheet(Box::new(sheet), &name)?);
+                    sheets.push(collect(Box::new(sheet), &name)?);
                 }
                 Ok(sheets)
             }
@@ -608,34 +648,61 @@ impl FastExcelEngine {
         }
     }
 
-    fn collect_sheet(&self, rows: RawRows<'_>, name: &str) -> Result<ImportedSheet> {
-        let rows = self.map_rows(rows, name).collect::<Result<Vec<_>>>()?;
-        Ok(ImportedSheet {
-            name: self.named_sheets.then(|| name.into()),
-            rows: self.transpose_import(rows),
-        })
+    /// Maps the sheets in a local workbook, like FastExcel `importSheets($path, $callback)`.
+    pub fn import_sheets_path_with<T>(
+        &self,
+        path: impl AsRef<Path>,
+        callback: impl FnMut(&str, NamedRow) -> Option<T>,
+    ) -> Result<ImportedSheets<T>> {
+        let path = path.as_ref();
+        self.import_sheets_reader_with(open_regular_file(path, true)?, suffix(path), None, callback)
     }
 
-    fn transpose_import(&self, rows: Vec<NamedRow>) -> Vec<NamedRow> {
+    fn transpose_import(
+        &self,
+        rows: Vec<NamedRow>,
+        budget: &mut MaterializedBudget,
+    ) -> Result<Vec<NamedRow>> {
         if !self.transpose {
-            return rows;
+            return Ok(rows);
         }
         let mut indexes = HashMap::new();
-        let mut transposed: Vec<NamedRow> = Vec::new();
+        let mut transposed: Vec<(Vec<String>, Vec<CellValue>, String)> = Vec::new();
         for (i, row) in rows.into_iter().enumerate() {
-            for (key, value) in row.into_vec() {
-                let index = *indexes.entry(key.clone()).or_insert_with(|| {
-                    let index = transposed.len();
-                    transposed.push(NamedRow {
-                        values: Vec::new(),
-                        label: Some(key),
-                    });
+            let position = i.to_string();
+            for (key, value) in row.keys.iter().zip(row.values) {
+                let index = if let Some(&index) = indexes.get(key) {
                     index
-                });
-                transposed[index].values.push((i.to_string(), value));
+                } else {
+                    budget.charge(0, size_of::<NamedRow>() + size_of::<String>() + 2 * key.len())?;
+                    let index = transposed.len();
+                    indexes.insert(key.clone(), index);
+                    transposed.push((Vec::new(), Vec::new(), key.clone()));
+                    index
+                };
+                budget.charge(
+                    1,
+                    size_of::<CellValue>() + 2 * size_of::<String>() + position.len(),
+                )?;
+                transposed[index].0.push(position.clone());
+                transposed[index].1.push(value);
             }
         }
-        transposed
+        Ok(transposed
+            .into_iter()
+            .map(|(keys, values, label)| NamedRow {
+                keys: keys.into(),
+                values,
+                label: Some(label),
+            })
+            .collect())
+    }
+
+    fn limits_for(&self, format: SpreadsheetFormat) -> ReaderLimits {
+        match format {
+            SpreadsheetFormat::Csv => self.csv_read.limits,
+            _ => self.xlsx_read.limits,
+        }
     }
 
     fn detect<R: Read + Seek>(
@@ -654,26 +721,25 @@ impl FastExcelEngine {
         mut reader: R,
         extension: Option<&str>,
         mime: Option<&str>,
+        mut budget: Option<&'a mut MaterializedBudget>,
     ) -> Result<LazyRows<'a>> {
         let format = self.detect(&mut reader, extension, mime)?;
-        let (raw, name): (RawRows<'a>, String) = match format {
+        if let Some(budget) = budget.as_deref_mut() {
+            budget.limits = self.limits_for(format);
+        }
+        let raw: RawRows<'a> = match format {
             SpreadsheetFormat::Csv => {
                 self.selected_index(["Sheet1"].into_iter())?;
-                (
-                    Box::new(CsvReader::new(reader, self.csv_read.clone())?),
-                    "Sheet1".into(),
-                )
+                Box::new(CsvReader::new(reader, self.csv_read.clone())?)
             }
             SpreadsheetFormat::Xlsx => {
                 let mut workbook = XlsxReader::new(reader, self.xlsx_read.clone())?;
                 let index = self.selected_index(workbook.sheets().iter().map(|s| s.name.as_str()))?;
-                let sheet = workbook.open_sheet(index, false)?;
-                let name = sheet.metadata().name.clone();
-                (Box::new(sheet), name)
+                Box::new(workbook.open_sheet(index, false)?)
             }
             SpreadsheetFormat::Ods => return Err(unsupported_ods()),
         };
-        Ok(self.map_rows(raw, &name))
+        Ok(self.map_rows(raw, budget))
     }
 
     fn selected_index<'a>(&self, mut names: impl Iterator<Item = &'a str>) -> Result<usize> {
@@ -688,7 +754,7 @@ impl FastExcelEngine {
         }
     }
 
-    fn map_rows<'a>(&self, rows: RawRows<'a>, name: &str) -> LazyRows<'a> {
+    fn map_rows<'a>(&self, rows: RawRows<'a>, budget: Option<&'a mut MaterializedBudget>) -> LazyRows<'a> {
         Box::new(ImportRows {
             rows,
             columns: self.columns.clone(),
@@ -698,7 +764,7 @@ impl FastExcelEngine {
             row_limit: self.row_limit,
             seen: 0,
             emitted: 0,
-            context: self.context.then(|| name.to_owned()),
+            budget,
             finished: false,
         })
     }
@@ -712,110 +778,241 @@ fn unsupported_ods() -> ExcelError {
     ExcelError::UnsupportedFeature("OpenDocument spreadsheet".into())
 }
 
+struct MaterializedBudget {
+    limits: ReaderLimits,
+    bytes: u64,
+    cells: u64,
+}
+
+impl MaterializedBudget {
+    fn new(limits: ReaderLimits) -> Self {
+        Self {
+            limits,
+            bytes: 0,
+            cells: 0,
+        }
+    }
+
+    fn charge(&mut self, cells: usize, bytes: usize) -> Result<()> {
+        self.cells = self.cells.saturating_add(cells as u64);
+        self.bytes = self.bytes.saturating_add(bytes as u64);
+        check(
+            LimitKind::MaxMaterializedCells,
+            self.cells,
+            self.limits.max_materialized_cells,
+        )?;
+        check(
+            LimitKind::MaxMaterializedBytes,
+            self.bytes,
+            self.limits.max_materialized_bytes,
+        )
+    }
+}
+
+struct Headers {
+    indexes: Vec<usize>,
+    keys: Arc<[String]>,
+}
+
 struct ImportRows<'a> {
     rows: RawRows<'a>,
     columns: Columns,
     header_index: Option<usize>,
     start: usize,
-    headers: Option<Vec<(usize, String)>>,
+    headers: Option<Headers>,
     row_limit: Option<usize>,
     seen: usize,
     emitted: usize,
-    context: Option<String>,
+    budget: Option<&'a mut MaterializedBudget>,
     finished: bool,
 }
 
 impl Columns {
-    fn positions(&self, len: usize) -> Vec<usize> {
-        match self {
-            Self::All => (0..len).collect(),
-            Self::Through(max) => (0..len.min(*max)).collect(),
-            Self::Only(indexes) => indexes.iter().map(|n| n - 1).collect(),
-        }
+    fn positions(&self, len: usize) -> impl ExactSizeIterator<Item = usize> + Clone + '_ {
+        let (len, indexes) = match self {
+            Self::All => (len, None),
+            Self::Through(max) => (len.min(*max), None),
+            Self::Only(indexes) => (indexes.len(), Some(indexes)),
+        };
+        (0..len).map(move |i| indexes.map_or(i, |indexes| indexes[i] - 1))
     }
 }
 
-fn normalize_headers(cells: Vec<Cell>, columns: &Columns) -> Vec<(usize, String)> {
-    let mut used = HashSet::new();
-    let mut suffixes = HashMap::new();
-    columns
-        .positions(cells.len())
-        .into_iter()
-        .map(|index| {
-            let name = cells
-                .get(index)
-                .map(|cell| cell.value.to_string())
-                .unwrap_or_default();
-            let name = if name.is_empty() {
-                format!("column_{}", index + 1)
-            } else {
-                name
-            };
-            let mut key = name.clone();
-            let suffix = suffixes.entry(name.clone()).or_insert(2);
-            while !used.insert(key.clone()) {
-                key = format!("{name}_{suffix}");
-                *suffix += 1;
-            }
-            (index, key)
-        })
-        .collect()
+fn imported_value(value: CellValue) -> CellValue {
+    match value {
+        CellValue::Formula { computed, .. } => computed.map(|value| *value).unwrap_or_default(),
+        value => value,
+    }
 }
 
-fn pick_values(
-    cells: Vec<Cell>,
-    positions: impl Iterator<Item = (usize, String)>,
-) -> Vec<(String, CellValue)> {
-    let mut cells = cells.into_iter().map(|cell| cell.value).collect::<Vec<_>>();
-    positions
-        .map(|(index, key)| (key, cells.get_mut(index).map(std::mem::take).unwrap_or_default()))
-        .collect()
+fn text_bytes(value: &CellValue) -> usize {
+    match value {
+        CellValue::String(text) | CellValue::Error(text) => text.capacity(),
+        CellValue::Formula { computed, .. } => computed.as_deref().map_or(0, text_bytes),
+        _ => 0,
+    }
+}
+
+fn normalize_headers(
+    mut cells: Vec<Cell>,
+    positions: impl ExactSizeIterator<Item = usize>,
+    mut budget: Option<&mut MaterializedBudget>,
+) -> Result<Headers> {
+    if let Some(budget) = budget.as_deref_mut() {
+        let slots = size_of::<usize>() + 4 * size_of::<String>();
+        budget.charge(positions.len(), positions.len().saturating_mul(slots))?;
+    }
+    let mut used = HashSet::new();
+    let mut suffixes = HashMap::new();
+    let mut indexes = Vec::new();
+    let mut keys = Vec::new();
+    for index in positions {
+        let value = take_cell(&mut cells, index);
+        let name = match value {
+            CellValue::String(text) | CellValue::Error(text) => text,
+            other => other.to_string(),
+        };
+        let name = if name.is_empty() {
+            format!("column_{}", index + 1)
+        } else {
+            name
+        };
+        if let Some(budget) = budget.as_deref_mut() {
+            budget.charge(0, name.capacity())?;
+        }
+        let mut key = name.as_str();
+        let mut unique = String::new();
+        if used.contains(key) {
+            if let Some(budget) = budget.as_deref_mut() {
+                budget.charge(0, name.len())?;
+            }
+            let suffix = suffixes.entry(name.clone()).or_insert(2_usize);
+            loop {
+                // Check before allocating a potentially long duplicate header and suffix.
+                let digits = suffix.ilog10() as usize + 1;
+                if let Some(budget) = budget.as_deref_mut() {
+                    budget.charge(0, name.len() + digits + 1)?;
+                }
+                unique = String::with_capacity(name.len() + digits + 1);
+                unique.push_str(&name);
+                unique.push('_');
+                unique.push_str(&suffix.to_string());
+                *suffix += 1;
+                if !used.contains(unique.as_str()) {
+                    break;
+                }
+            }
+            key = &unique;
+        }
+        if let Some(budget) = budget.as_deref_mut() {
+            budget.charge(0, key.len())?;
+        }
+        used.insert(key.to_owned());
+        keys.push(if unique.is_empty() { name } else { unique });
+        indexes.push(index);
+    }
+    Ok(Headers {
+        indexes,
+        keys: keys.into(),
+    })
+}
+
+fn take_cell(cells: &mut [Cell], index: usize) -> CellValue {
+    imported_value(
+        cells
+            .get_mut(index)
+            .map(|cell| std::mem::take(&mut cell.value))
+            .unwrap_or_default(),
+    )
+}
+
+fn selected_values(
+    mut cells: Vec<Cell>,
+    positions: impl ExactSizeIterator<Item = usize> + Clone,
+    headers: Option<&Headers>,
+    budget: Option<&mut MaterializedBudget>,
+) -> Result<NamedRow> {
+    let count = positions.len();
+    if let Some(budget) = budget {
+        let text = positions
+            .clone()
+            .filter_map(|index| cells.get(index))
+            .fold(0_usize, |bytes, cell| {
+                bytes.saturating_add(text_bytes(&cell.value))
+            });
+        let positional_keys = if headers.is_none() {
+            let digits = count.max(1).ilog10() as usize + 1;
+            count.saturating_mul(2 * size_of::<String>() + digits)
+        } else {
+            0
+        };
+        budget.charge(
+            count,
+            size_of::<NamedRow>()
+                .saturating_add(count.saturating_mul(size_of::<CellValue>()))
+                .saturating_add(text)
+                .saturating_add(positional_keys),
+        )?;
+    }
+    let keys = headers.map_or_else(
+        || (0..count).map(|i| i.to_string()).collect(),
+        |headers| Arc::clone(&headers.keys),
+    );
+    let values = positions.map(|index| take_cell(&mut cells, index)).collect();
+    Ok(NamedRow {
+        keys,
+        values,
+        label: None,
+    })
+}
+
+impl ImportRows<'_> {
+    fn next_row(&mut self) -> Result<Option<NamedRow>> {
+        if self.row_limit.is_some_and(|limit| self.emitted >= limit) {
+            return Ok(None);
+        }
+        for row in &mut self.rows {
+            let row = row?;
+            self.seen += 1;
+            let positions = self.columns.positions(row.cells.len());
+            if self.header_index == Some(self.seen) {
+                self.headers = Some(normalize_headers(
+                    row.cells,
+                    positions,
+                    self.budget.as_deref_mut(),
+                )?);
+                continue;
+            }
+            if self.seen < self.start || self.header_index.is_some_and(|index| self.seen < index) {
+                continue;
+            }
+            let budget = self.budget.as_deref_mut();
+            let row = match &self.headers {
+                Some(headers) => {
+                    selected_values(row.cells, headers.indexes.iter().copied(), Some(headers), budget)
+                }
+                None => selected_values(row.cells, positions, None, budget),
+            }?;
+            self.emitted += 1;
+            return Ok(Some(row));
+        }
+        Ok(None)
+    }
 }
 
 impl Iterator for ImportRows<'_> {
     type Item = Result<NamedRow>;
 
     fn next(&mut self) -> Option<Self::Item> {
-        if self.finished || self.row_limit.is_some_and(|limit| self.emitted >= limit) {
+        if self.finished {
             return None;
         }
-        loop {
-            let row = match self.rows.next()? {
-                Ok(row) => row,
-                Err(error) => {
-                    self.finished = true;
-                    return Some(Err(error));
-                }
-            };
-            self.seen += 1;
-            if self.header_index == Some(self.seen) {
-                self.headers = Some(normalize_headers(row.cells, &self.columns));
-                continue;
+        match self.next_row() {
+            Ok(row) => row.map(Ok),
+            Err(error) => {
+                self.finished = true;
+                Some(Err(error))
             }
-            if self.seen < self.start || self.header_index.is_some_and(|index| self.seen < index) {
-                continue;
-            }
-            let mut values = if let Some(headers) = &self.headers {
-                pick_values(row.cells, headers.iter().cloned())
-            } else {
-                let indexes = self.columns.positions(row.cells.len());
-                pick_values(
-                    row.cells,
-                    indexes
-                        .into_iter()
-                        .enumerate()
-                        .map(|(i, index)| (index, i.to_string())),
-                )
-            };
-            if let Some(name) = &self.context {
-                if let Some((_, value)) = values.iter_mut().find(|(key, _)| key == "_sheet") {
-                    *value = CellValue::String(name.clone());
-                } else {
-                    values.push(("_sheet".into(), CellValue::String(name.clone())));
-                }
-            }
-            self.emitted += 1;
-            return Some(Ok(NamedRow { values, label: None }));
         }
     }
 }
@@ -891,6 +1088,7 @@ impl FastExcelEngine {
         I: IntoIterator,
         I::Item: Into<RowInput>,
     {
+        self.validate_autosize()?;
         let mut sheets = sheets.into_iter();
         match format {
             SpreadsheetFormat::Csv => {
@@ -907,7 +1105,6 @@ impl FastExcelEngine {
                 writer.finish()
             }
             SpreadsheetFormat::Xlsx => {
-                self.validate_autosize()?;
                 let mut writer = XlsxWriter::new(writer, self.xlsx_write.clone());
                 for (index, sheet) in sheets.enumerate() {
                     let mut metadata =
@@ -932,11 +1129,10 @@ impl FastExcelEngine {
 
     fn validate_autosize(&self) -> Result<()> {
         let cfg = self.auto_size;
-        if cfg.enabled
-            && (!cfg.min_width.is_finite()
-                || !cfg.max_width.is_finite()
-                || cfg.min_width < 0.0
-                || cfg.min_width > cfg.max_width)
+        if !(cfg.max_width > 0.0
+            && cfg.max_width <= 255.0
+            && cfg.min_width >= 0.0
+            && cfg.min_width <= cfg.max_width)
         {
             return Err(ExcelError::InvalidArgument(
                 "invalid automatic column width bounds".into(),

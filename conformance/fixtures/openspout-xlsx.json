@@ -1087,6 +1087,39 @@
                     ]
                 }
             ]
+        },
+        {
+            "id": "xlsx-package-root-rels",
+            "file": "xlsx/xlsx-package-root-rels.xlsx",
+            "sheets": [
+                {
+                    "index": 0,
+                    "name": "PkgRoot",
+                    "is_active": true,
+                    "is_visible": true,
+                    "merge_cells": [],
+                    "rows": [
+                        {
+                            "row_num": 1,
+                            "cells": [
+                                {
+                                    "type": "string",
+                                    "value": "Header"
+                                }
+                            ]
+                        },
+                        {
+                            "row_num": 2,
+                            "cells": [
+                                {
+                                    "type": "string",
+                                    "value": "PackageRootOK"
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ]
         }
     ]
 }

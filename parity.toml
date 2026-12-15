@@ -27,7 +27,7 @@ command = "conformance/generate.sh"
 outputs = ["conformance/fixtures"]
 
 [fixtures]
-count = 36
+count = 38
 source = "self"
 
 [parity]
@@ -215,19 +215,23 @@ core = true
 tests = [
   "crates/laravel-rust-excel-core/tests/conformance.rs::fastexcel_export_escape_formulas",
   "crates/laravel-rust-excel-core/tests/security.rs::formula_csv_default_escapes_text_and_preserves_numbers",
+  "crates/laravel-rust-excel-core/tests/security.rs::formula_csv_protects_bom_prefixed_headers_and_data_with_or_without_writer_bom",
   "crates/laravel-rust-excel-core/tests/security.rs::formula_xlsx_default_writes_text_and_preserves_explicit_formulas",
+  "crates/laravel-rust-excel/tests/adapter.rs::uploaded_formula_caches_are_values_in_xlsx_and_csv_downloads",
   "conformance/fixtures/fastexcel-export.json#fe-export-escape-formulas",
 ]
 
 [[ability]]
 id = "export.escape_formulas_default"
-upstream = "FastExcel defaults escape_formulas to false and writes raw CSV strings"
+upstream = "FastExcel defaults escape_formulas to false and writes raw CSV strings without prefixing formula triggers"
 status = "diverged"
 core = true
-reason = "Defaults to escape_formulas = true to neutralize formula injection on CSV and XLSX exports; call escape_formulas(false) or pass explicit Cell::formula values when live formulas are intended."
+reason = "Defaults to escape_formulas = true and additionally prefixes CSV strings starting with =, +, -, @, tab, or CR (including after leading UTF-8 BOM or ASCII whitespace) with a single quote; call escape_formulas(false) or pass explicit Cell::formula values when live formulas are intended."
 tests = [
   "crates/laravel-rust-excel-core/tests/security.rs::formula_csv_default_escapes_text_and_preserves_numbers",
+  "crates/laravel-rust-excel-core/tests/security.rs::formula_csv_protects_bom_prefixed_headers_and_data_with_or_without_writer_bom",
   "crates/laravel-rust-excel-core/tests/security.rs::formula_xlsx_default_writes_text_and_preserves_explicit_formulas",
+  "crates/laravel-rust-excel/tests/adapter.rs::uploaded_formula_caches_are_values_in_xlsx_and_csv_downloads",
 ]
 
 [[ability]]
@@ -283,8 +287,9 @@ tests = [
 [[ability]]
 id = "export.configure_options_and_writer"
 upstream = "FastExcel::configureOptionsUsing() and configureWriterUsing()"
-status = "covered"
+status = "diverged"
 core = false
+reason = "Exposes configure_xlsx_write_options() for XLSX writer options; replacing the writer implementation via configureWriterUsing() and mutating reader options via configureOptionsUsing() are not mirrored (configure reader limits and CSV options directly on FastExcel)."
 tests = [
   "crates/laravel-rust-excel-core/tests/conformance.rs::fastexcel_export_styles_and_view",
   "conformance/fixtures/fastexcel-export.json#fe-export-styles-rtl-options",
@@ -380,6 +385,7 @@ status = "covered"
 core = true
 tests = [
   "crates/laravel-rust-excel-core/tests/conformance.rs::fastexcel_import_sheet_selection_and_context",
+  "crates/laravel-rust-excel/tests/adapter.rs::sheet_context_passes_name_without_replacing_the_users_column",
   "conformance/fixtures/fastexcel-import.json#fe-import-sheets-and-context",
 ]
 
@@ -514,14 +520,16 @@ tests = [
 
 [[ability]]
 id = "engine.xlsx_sheets_and_layout"
-upstream = "OpenSpout multi-sheet workbooks, sheet name validation, visibility, column widths/hidden/outline, SheetView, AutoFilter, mergeCells, and workbook Properties"
+upstream = "OpenSpout multi-sheet workbooks, package-root relationships, sheet name validation, visibility, column widths/hidden/outline, SheetView, AutoFilter, mergeCells, and workbook Properties"
 status = "covered"
 core = true
 tests = [
   "crates/laravel-rust-excel-core/tests/conformance.rs::xlsx_multi_sheet_and_name_validation",
   "crates/laravel-rust-excel-core/tests/conformance.rs::xlsx_layout_and_metadata",
+  "crates/laravel-rust-excel-core/tests/conformance.rs::xlsx_package_root_relationships",
   "conformance/fixtures/openspout-xlsx.json#xlsx-multi-sheet",
   "conformance/fixtures/openspout-xlsx.json#xlsx-layout-and-metadata",
+  "conformance/fixtures/openspout-xlsx.json#xlsx-package-root-rels",
 ]
 
 [[ability]]
@@ -538,16 +546,18 @@ tests = [
 
 [[ability]]
 id = "engine.csv_streaming"
-upstream = "OpenSpout streaming CSV reader and writer (delimiter, enclosure, BOM, EOL, encoding conversion)"
+upstream = "OpenSpout streaming CSV reader and writer (delimiter, enclosure, BOM, EOL, typed cells, encoding conversion)"
 status = "covered"
 core = true
 tests = [
   "crates/laravel-rust-excel-core/tests/conformance.rs::csv_bom_and_rfc4180_quoting",
   "crates/laravel-rust-excel-core/tests/conformance.rs::csv_custom_delimiter_enclosure_and_eol",
   "crates/laravel-rust-excel-core/tests/conformance.rs::csv_encodings",
+  "crates/laravel-rust-excel-core/tests/conformance.rs::csv_typed_cells",
   "conformance/fixtures/openspout-csv.json#csv-basic-bom-quoting",
   "conformance/fixtures/openspout-csv.json#csv-custom-delimiter-enclosure",
   "conformance/fixtures/openspout-csv.json#csv-encodings",
+  "conformance/fixtures/openspout-csv.json#csv-typed-cells",
 ]
 
 [[ability]]
@@ -566,3 +576,24 @@ upstream = "OpenSpout XLSX data validation rules, cell comments, and ImageCell"
 status = "diverged"
 core = false
 reason = "XLSX data validation rules, cell comments, and embedded images are not implemented in v0.1.0; tracked for a future release."
+
+[[ability]]
+id = "engine.xlsx_auto_sheet_rollover"
+upstream = "OpenSpout Writer\\XLSX\\Options::$SHOULD_CREATE_NEW_SHEETS_AUTOMATICALLY (automatic rollover at 1,048,576 rows)"
+status = "diverged"
+core = false
+reason = "Automatic sheet rollover at 1,048,576 rows is not implemented in v0.1.0; callers create additional sheets explicitly with SheetCollection or start_sheet()."
+
+[[ability]]
+id = "engine.xlsx_print_layout"
+upstream = "OpenSpout XLSX PageSetup, PageMargin, HeaderFooter, and printTitleRows"
+status = "diverged"
+core = false
+reason = "XLSX print setup, page margins, headers and footers, and print title rows are not implemented in v0.1.0; tracked for a future release."
+
+[[ability]]
+id = "engine.xlsx_sheet_and_workbook_protection"
+upstream = "OpenSpout XLSX SheetProtection and WorkbookProtection"
+status = "diverged"
+core = false
+reason = "XLSX worksheet and workbook protection XML elements are not implemented in v0.1.0; tracked for a future release."

@@ -1,13 +1,13 @@
 use std::borrow::Cow;
 
-/// Detects spreadsheet formula triggers, including after leading ASCII whitespace.
+/// Detects spreadsheet formula triggers, including after leading ASCII whitespace or BOMs.
 ///
 /// For example, `"  =1+1"` triggers protection.
 pub fn is_formula_trigger(s: &str) -> bool {
-    for byte in s.bytes() {
-        match byte {
-            b'=' | b'+' | b'-' | b'@' | b'\t' | b'\r' => return true,
-            b' ' | b'\n' => {}
+    for ch in s.chars() {
+        match ch {
+            '=' | '+' | '-' | '@' | '\t' | '\r' => return true,
+            ' ' | '\n' | '\u{FEFF}' => {}
             _ => return false,
         }
     }

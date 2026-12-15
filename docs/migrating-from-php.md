@@ -7,6 +7,7 @@ Map `rap2hpoutre/fast-excel` and `openspout/openspout` PHP code to `laravel-rust
 PHP (`rap2hpoutre/fast-excel`):
 
 ```php
+use OpenSpout\Common\Entity\Style\Style;
 use Rap2hpoutre\FastExcel\FastExcel;
 
 (new FastExcel($rows))
@@ -55,8 +56,8 @@ fn export_and_import(path: &Path, rows: Vec<RowInput>) -> Result<Vec<NamedRow>> 
 | `->export($path, $cb)` | `.export(path, rows)` / `.export_with(path, items, cb)` |
 | `->download($filename, $cb)` | `.download(filename, rows)` / `.download_with(filename, items, cb)` |
 | `->import($path, $cb)` | `.import(path)` / `.import_with(path, cb)` / `.import_uploaded(&file)` |
-| `->importLazy($path, $cb)` | `.import_lazy(path)` / `.import_lazy_uploaded(&file)` |
-| `->importSheets($path, $cb)` | `.import_sheets(path)` / `.import_sheets_with(path, cb)` |
+| `->importLazy($path, $cb)` | `.import_lazy(path)` / `.import_lazy_uploaded(&file)` (apply Rust iterator `.map()` / `.filter_map()` for callbacks) |
+| `->importSheets($path, $cb)` | `.import_sheets(path)` / `.import_sheets_with(path, \|sheet, row\| ...)` |
 | `->sheet(2)` / `->sheet('Orders')` | `.sheet(2usize)` / `.sheet("Orders")` |
 | `->withoutHeaders()` | `.without_headers()` |
 | `->withSheetsNames()` / `->withSheetContext()` | `.with_sheets_names()` / `.with_sheet_context()` |
@@ -78,12 +79,16 @@ fn export_and_import(path: &Path, rows: Vec<RowInput>) -> Result<Vec<NamedRow>> 
 
 Every `diverged` ability in [`parity.toml`](../parity.toml) is listed below:
 
-- **`export.escape_formulas_default`:** `escape_formulas` defaults to `true` in Rust instead of PHP's `false`. Plain string values starting with `=` are written as literal text cells in XLSX, and CSV strings starting with `=`, `+`, `-`, `@`, `\t`, or `\r` (including after leading ASCII whitespace) are prefixed with `'`. Call `.escape_formulas(false)` or construct `Cell::formula(...)` explicitly when exporting trusted formulas.
+- **`export.escape_formulas_default`:** `escape_formulas` defaults to `true` in Rust instead of PHP's `false`. Plain string values starting with `=` are written as literal text cells in XLSX, and CSV strings starting with `=`, `+`, `-`, `@`, `\t`, or `\r` (including after leading UTF-8 BOM or ASCII whitespace) are prefixed with `'`. Imported formula cells also unwrap to their cached values on FastExcel import so re-exporting an upload never emits active formulas. Call `.escape_formulas(false)` or construct `Cell::formula(...)` explicitly when exporting trusted formulas.
+- **`export.configure_options_and_writer`:** Exposes `configure_xlsx_write_options()` for XLSX writer options; replacing the writer implementation via `configureWriterUsing()` and mutating reader options via `configureOptionsUsing()` are not mirrored (configure reader limits and CSV options directly on `FastExcel`).
 - **`export.ods` and `import.ods`:** v0.1.0 supports XLSX and CSV. OpenDocument Spreadsheet (`.ods`) inputs and outputs fail closed with `ExcelError::UnsupportedFeature` and are tracked for a future release.
 - **`fastexcel.facade`:** Laravel for Rust uses typed `FastExcel`, `fastexcel()`, and container-injected `ExcelFactory` registered by `FastExcelServiceProvider` instead of PHP static facades.
 - **`import.configure_reader_deprecated`:** `configureReaderUsing()` is a deprecated no-op in upstream v5 and is omitted. Configure reader limits and CSV options directly on `FastExcel` or `ExcelConfig`.
 - **`engine.xlsx_encryption`:** Password-encrypted OOXML/CFB containers (`D0 CF 11 E0 A1 B1 1A E1`) are not implemented in v0.1.0 and return `ExcelError::UnsupportedFeature`.
 - **`engine.xlsx_data_validation_and_comments`:** XLSX data validation rules, cell comments, and `ImageCell` are not implemented in v0.1.0 and are tracked for a future release.
+- **`engine.xlsx_auto_sheet_rollover`:** Automatic sheet rollover at 1,048,576 rows is not implemented in v0.1.0; create additional sheets explicitly with `SheetCollection` or `start_sheet()`.
+- **`engine.xlsx_print_layout`:** XLSX print setup (`PageSetup`, `PageMargin`, `HeaderFooter`, `printTitleRows`) is not implemented in v0.1.0; tracked for a future release.
+- **`engine.xlsx_sheet_and_workbook_protection`:** XLSX worksheet and workbook protection XML elements are not implemented in v0.1.0; tracked for a future release.
 
 ## Migration traps
 

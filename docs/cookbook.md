@@ -95,7 +95,7 @@ pub fn import_page(path: &Path, page: usize, page_size: usize) -> Result<Vec<Str
 **How it works and pitfalls:**
 - `import_lazy` yields one `Result<NamedRow>` at a time from the streaming XML or CSV reader.
 - `only_columns` and `limit_columns` are mutually exclusive; setting one clears the other.
-- `import_lazy` rejects `.transpose()` with `ExcelError::InvalidArgument` because transposing requires buffering every row.
+- `import_lazy` rejects `.transpose()` with `ExcelError::UnsupportedFeature` because transposing requires buffering every row.
 
 ## Export a styled multi-sheet workbook
 
@@ -137,7 +137,7 @@ pub fn export_report(path: &Path) -> Result<PathBuf> {
 
 **How it works and pitfalls:**
 - Empty sheets in a multi-sheet XLSX export receive a single-space placeholder row so spreadsheet readers open the workbook cleanly, matching PHP FastExcel.
-- Multi-sheet exports to `.csv` return `ExcelError::InvalidArgument` because CSV holds only one sheet.
+- Multi-sheet exports to `.csv` return `ExcelError::UnsupportedFeature` because CSV holds only one sheet.
 
 ## Import and export CSV with custom delimiter and encoding
 

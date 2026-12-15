@@ -35,8 +35,11 @@ pub(super) fn resolve_target(part: &str, target: &str, mode: Option<&str>) -> Re
     if mode.is_some_and(|s| s.eq_ignore_ascii_case("external")) || target.contains([':', '%', '#', '?']) {
         return Err(ExcelError::PathTraversal(target.into()));
     }
+    let (directory, target) = match target.strip_prefix('/') {
+        Some(rooted) => ("", rooted),
+        None => (part.rsplit_once('/').map_or("", |(dir, _)| dir), target),
+    };
     safe_path(target.as_bytes())?;
-    let directory = part.rsplit_once('/').map_or("", |(dir, _)| dir);
     let joined = [directory, target].join("/");
     let resolved = joined
         .split('/')
@@ -108,7 +111,7 @@ impl<R: Read + Seek> GuardedZipArchive<R> {
         let mut total = 0_u64;
         for index in 0..self.inner.len() {
             let file = self.inner.by_index_raw(index)?;
-            let name = file.name()?;
+            let name = file.name()?.to_ascii_lowercase();
             let is_xml = [".xml", ".rels", ".vml"]
                 .iter()
                 .any(|extension| name.ends_with(extension));
@@ -126,50 +129,102 @@ impl<R: Read + Seek> GuardedZipArchive<R> {
 }
 
 fn precheck_entry_count<R: Read + Seek>(source: &mut R, length: u64, limit: u64) -> Result<()> {
-    const WINDOW: u64 = 65_535 + 22;
+    // Match zip's search range, including its extra byte before the longest legal comment.
+    const WINDOW: u64 = 65_536 + 22;
     let start = length.saturating_sub(WINDOW);
     source.seek(SeekFrom::Start(start))?;
     let mut tail = Vec::new();
     source.take(WINDOW).read_to_end(&mut tail)?;
-    // EOCD must end at EOF after its declared comment. Check ZIP64 via its locator.
+
     let mut found = false;
+    let mut ambiguous = false;
     for (offset, eocd) in tail.windows(22).enumerate().rev() {
-        if !eocd.starts_with(b"PK\x05\x06")
-            || offset + 22 + usize::from(u16::from_le_bytes([eocd[20], eocd[21]])) != tail.len()
-        {
+        if !eocd.starts_with(b"PK\x05\x06") {
             continue;
         }
-        found = true;
+        let end = offset + 22 + usize::from(u16::from_le_bytes([eocd[20], eocd[21]]));
+        if end > tail.len() {
+            continue;
+        }
+        let position = start + offset as u64;
         let entries = u16::from_le_bytes([eocd[10], eocd[11]]);
-        let locator_offset = (start + offset as u64).checked_sub(20);
-        if let Some(position) = locator_offset {
-            source.seek(SeekFrom::Start(position))?;
-            let mut locator = [0; 20];
-            source.read_exact(&mut locator)?;
-            if locator.starts_with(b"PK\x06\x07") {
-                let mut address = [0; 8];
-                address.copy_from_slice(&locator[8..16]);
-                source.seek(SeekFrom::Start(u64::from_le_bytes(address)))?;
-                let mut zip64 = [0; 40];
-                source.read_exact(&mut zip64)?;
-                if !zip64.starts_with(b"PK\x06\x06") {
-                    return Err(ExcelError::InvalidFormat("invalid Zip64 directory".into()));
-                }
-                address.copy_from_slice(&zip64[32..40]);
-                check(LimitKind::ZipEntries, u64::from_le_bytes(address), limit)?;
-                if entries != u16::MAX {
+        let size = u32::from_le_bytes([eocd[12], eocd[13], eocd[14], eocd[15]]);
+        let directory = u32::from_le_bytes([eocd[16], eocd[17], eocd[18], eocd[19]]);
+        let zip64 = entries == u16::MAX || size == u32::MAX || directory == u32::MAX;
+        if zip64 {
+            let Some(entries64) = zip64_entries(source, position)? else {
+                // zip can fall back to ZIP32 when the locator is absent.
+                if eocd[4..8] == [0; 4] && eocd[8..10] == eocd[10..12] {
                     check(LimitKind::ZipEntries, u64::from(entries), limit)?;
                 }
+                return Err(ExcelError::InvalidFormat("missing ZIP64 directory".into()));
+            };
+            check(LimitKind::ZipEntries, entries64, limit)?;
+            if entries != u16::MAX {
+                check(LimitKind::ZipEntries, u64::from(entries), limit)?;
+            }
+        } else {
+            // zip only considers single-disk ZIP32 records whose directory can start here.
+            if eocd[4..8] != [0; 4] || eocd[8..10] != eocd[10..12] {
                 continue;
             }
+            if entries == 0 {
+                if u64::from(directory) > position {
+                    continue;
+                }
+            } else {
+                if u64::from(directory) + 4 > position {
+                    continue;
+                }
+                source.seek(SeekFrom::Start(u64::from(directory)))?;
+                let mut signature = [0; 4];
+                source.read_exact(&mut signature)?;
+                if signature != *b"PK\x01\x02" {
+                    continue;
+                }
+            }
+            check(LimitKind::ZipEntries, u64::from(entries), limit)?;
         }
-        check(LimitKind::ZipEntries, u64::from(entries), limit)?;
+        ambiguous |= found || end != tail.len();
+        found = true;
     }
-    if found {
+    if found && !ambiguous {
         Ok(())
     } else {
-        Err(ExcelError::InvalidFormat("missing ZIP directory".into()))
+        Err(ExcelError::InvalidFormat(
+            "missing or ambiguous ZIP directory".into(),
+        ))
     }
+}
+
+fn zip64_entries(source: &mut (impl Read + Seek), eocd: u64) -> Result<Option<u64>> {
+    let Some(locator_offset) = eocd.checked_sub(20) else {
+        return Ok(None);
+    };
+    source.seek(SeekFrom::Start(locator_offset))?;
+    let mut locator = [0; 20];
+    source.read_exact(&mut locator)?;
+    if !locator.starts_with(b"PK\x06\x07") {
+        return Ok(None);
+    }
+    let invalid = || ExcelError::InvalidFormat("invalid ZIP64 directory".into());
+    let offset = le_u64(&locator[8..16])?;
+    if offset.checked_add(56).is_none_or(|end| end > locator_offset) {
+        return Err(invalid());
+    }
+    source.seek(SeekFrom::Start(offset))?;
+    let mut record = [0; 56];
+    source.read_exact(&mut record)?;
+    if !record.starts_with(b"PK\x06\x06") || le_u64(&record[4..12])? != locator_offset - offset - 12 {
+        return Err(invalid());
+    }
+    Ok(Some(le_u64(&record[32..40])?))
+}
+
+fn le_u64(bytes: &[u8]) -> Result<u64> {
+    Ok(u64::from_le_bytes(bytes.try_into().map_err(|_| {
+        ExcelError::InvalidFormat("invalid ZIP64 field".into())
+    })?))
 }
 
 enum EntryReader<'a, R: Read> {

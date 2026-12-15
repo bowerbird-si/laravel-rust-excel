@@ -28,6 +28,10 @@ pub enum LimitKind {
     Styles,
     /// Sheets in the workbook.
     Sheets,
+    /// Bytes materialized by an eager FastExcel import.
+    MaxMaterializedBytes,
+    /// Cell slots materialized by an eager FastExcel import.
+    MaxMaterializedCells,
     /// Nested XML elements.
     XmlDepth,
 }

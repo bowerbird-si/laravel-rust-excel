@@ -1,6 +1,6 @@
 use quick_xml::events::{BytesStart, Event};
 use std::{
-    collections::{BTreeMap, HashMap},
+    collections::{BTreeMap, HashMap, HashSet},
     fs::File,
     io::{self, BufRead, BufReader, Read, Seek},
     sync::Arc,
@@ -291,7 +291,11 @@ impl<R: Read + Seek> XlsxReader<R> {
             }
             match relationship.kind.as_str() {
                 "styles" if !has_styles => {
-                    styles = Styles::read(BufReader::new(archive.entry(&relationship.path)?), limits)?;
+                    styles = Styles::read(
+                        BufReader::new(archive.entry(&relationship.path)?),
+                        limits,
+                        options.should_format_dates,
+                    )?;
                     has_styles = true;
                 }
                 "sharedStrings" if !has_shared_strings => {
@@ -304,15 +308,21 @@ impl<R: Read + Seek> XlsxReader<R> {
                 _ => {}
             }
         }
+        let mut targets = HashSet::new();
         let paths = workbook
             .relationship_ids
             .iter()
             .map(|id| {
-                by_id
+                let relationship = by_id
                     .get(id.as_str())
                     .filter(|r| r.kind == "worksheet")
-                    .map(|r| r.path.clone())
-                    .ok_or_else(|| ExcelError::InvalidFormat(format!("missing worksheet relationship: {id}")))
+                    .ok_or_else(|| {
+                        ExcelError::InvalidFormat(format!("missing worksheet relationship: {id}"))
+                    })?;
+                if !targets.insert(relationship.path.as_str()) {
+                    return Err(ExcelError::InvalidFormat("duplicate worksheet target".into()));
+                }
+                Ok(relationship.path.clone())
             })
             .collect::<Result<Vec<_>>>()?;
         let properties = if archive.contains(properties_path) {
@@ -617,8 +627,7 @@ impl XlsxSheet {
                     let kind = attr(&e, b"t")?;
                     let index = style_index.or(row_style).unwrap_or_default();
                     let raw = self.read_cell()?;
-                    let format = self.tables.styles.format(index);
-                    let value = self.parse_value(kind.as_deref(), &raw, format)?;
+                    let value = self.parse_value(kind.as_deref(), &raw, index)?;
                     let cell_bytes = value_bytes(&value);
                     check(LimitKind::CellBytes, cell_bytes, limits.max_cell_bytes)?;
                     bytes = bytes
@@ -698,7 +707,7 @@ impl XlsxSheet {
         }
     }
 
-    fn parse_value(&self, kind: Option<&str>, raw: &RawCell, format: Option<&str>) -> Result<CellValue> {
+    fn parse_value(&self, kind: Option<&str>, raw: &RawCell, style: usize) -> Result<CellValue> {
         let lexical = raw.value.as_str();
         let value = match kind {
             Some("inlineStr") => CellValue::String(decode_excel(&raw.rich.value)),
@@ -724,12 +733,12 @@ impl XlsxSheet {
             Some("d") => {
                 let value = date::parse_iso_date(lexical)?;
                 if self.options.should_format_dates {
-                    CellValue::String(date::render(value, format.unwrap_or("yyyy-mm-dd hh:mm:ss")))
+                    CellValue::String(self.tables.styles.render_date(style, value))
                 } else {
                     CellValue::DateTime(value)
                 }
             }
-            None | Some("n") => self.number_value(lexical, format)?,
+            None | Some("n") => self.number_value(lexical, style)?,
             Some(other) => {
                 return Err(ExcelError::UnsupportedFeature(format!(
                     "worksheet cell type: {other}"
@@ -746,7 +755,7 @@ impl XlsxSheet {
         })
     }
 
-    fn number_value(&self, lexical: &str, format: Option<&str>) -> Result<CellValue> {
+    fn number_value(&self, lexical: &str, style: usize) -> Result<CellValue> {
         let lexical = lexical.trim();
         let number = || {
             lexical
@@ -755,12 +764,12 @@ impl XlsxSheet {
                 .filter(|n| n.is_finite())
                 .ok_or_else(|| bad_value("number"))
         };
-        match format.map(date::classify).unwrap_or(DateFormat::Other) {
+        match self.tables.styles.date_format(style) {
             DateFormat::Duration => Ok(CellValue::DateInterval(date::serial_to_duration(number()?)?)),
             DateFormat::DateTime => {
                 let value = date::serial_to_datetime(number()?, self.tables.date_1904)?;
                 Ok(if self.options.should_format_dates {
-                    CellValue::String(date::render(value, format.unwrap_or_default()))
+                    CellValue::String(self.tables.styles.render_date(style, value))
                 } else {
                     CellValue::DateTime(value)
                 })

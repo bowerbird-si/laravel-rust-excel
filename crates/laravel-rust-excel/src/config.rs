@@ -67,6 +67,10 @@ pub struct ExcelConfig {
     #[env("EXCEL_MAX_CELL_BYTES", default = ReaderLimits::default().max_cell_bytes())]
     pub max_cell_bytes: u64,
 
+    /// Maximum bytes materialized by an eager FastExcel import.
+    #[env("EXCEL_MAX_MATERIALIZED_BYTES", default = ReaderLimits::default().max_materialized_bytes())]
+    pub max_materialized_bytes: u64,
+
     /// Maximum total uncompressed bytes across XLSX archive entries.
     #[env("EXCEL_MAX_UNCOMPRESSED_BYTES", default = ReaderLimits::default().max_total_uncompressed_bytes())]
     pub max_uncompressed_bytes: u64,
@@ -85,6 +89,7 @@ impl ExcelConfig {
             .with_max_rows(self.max_rows)
             .with_max_columns(self.max_columns)
             .with_max_cell_bytes(self.max_cell_bytes)
+            .with_max_materialized_bytes(self.max_materialized_bytes)
             .with_max_total_uncompressed_bytes(self.max_uncompressed_bytes)
     }
 
@@ -94,6 +99,7 @@ impl ExcelConfig {
             ("EXCEL_MAX_ROWS", self.max_rows),
             ("EXCEL_MAX_COLUMNS", self.max_columns),
             ("EXCEL_MAX_CELL_BYTES", self.max_cell_bytes),
+            ("EXCEL_MAX_MATERIALIZED_BYTES", self.max_materialized_bytes),
             ("EXCEL_MAX_UNCOMPRESSED_BYTES", self.max_uncompressed_bytes),
         ] {
             if value == 0 {

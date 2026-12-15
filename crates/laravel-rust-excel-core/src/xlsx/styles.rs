@@ -13,7 +13,7 @@ use crate::{
 };
 
 use super::{
-    date,
+    date::{self, DateFormat, FormatCode, MAX_FORMAT_CODE_BYTES},
     xml_guard::{XmlGuard, attr, escape_excel, flag, number},
 };
 
@@ -30,12 +30,13 @@ pub(super) struct Styles {
     fonts: Vec<Style>,
     fills: Vec<Option<Color>>,
     borders: Vec<Border>,
-    formats: HashMap<u32, String>,
+    formats: HashMap<u32, FormatCode>,
+    date_formats: Vec<DateFormat>,
     cells: Vec<(Xf, Style)>,
 }
 
 impl Styles {
-    pub(super) fn read(input: impl BufRead, limits: ReaderLimits) -> Result<Self> {
+    pub(super) fn read(input: impl BufRead, limits: ReaderLimits, render_dates: bool) -> Result<Self> {
         let mut xml = XmlGuard::new(input, limits);
         let mut result = Self::default();
         let mut group = Vec::new();
@@ -51,11 +52,18 @@ impl Styles {
                         2 => match (group.as_slice(), name) {
                             (b"numFmts", b"numFmt") => {
                                 check_count(result.formats.len(), limits)?;
-                                if let (Some(id), Some(s)) =
-                                    (number(&e, b"numFmtId")?, attr(&e, b"formatCode")?)
-                                    && result.formats.insert(id, s).is_some()
-                                {
-                                    return Err(ExcelError::InvalidFormat("duplicate number format".into()));
+                                if let Some(code) = attr(&e, b"formatCode")? {
+                                    check(LimitKind::CellBytes, code.len() as u64, MAX_FORMAT_CODE_BYTES)?;
+                                    if let Some(id) = number(&e, b"numFmtId")?
+                                        && result
+                                            .formats
+                                            .insert(id, FormatCode::new(code, render_dates))
+                                            .is_some()
+                                    {
+                                        return Err(ExcelError::InvalidFormat(
+                                            "duplicate number format".into(),
+                                        ));
+                                    }
                                 }
                             }
                             (b"fonts", b"font") => push(&mut result.fonts, Style::default(), limits)?,
@@ -111,22 +119,43 @@ impl Styles {
                     }
                     parents.pop();
                 }
-                Event::Eof => return Ok(result),
+                Event::Eof => break,
                 _ => {}
             }
         }
+        for (xf, _) in &result.cells {
+            if let Some(code) = date::builtin_format(xf.format) {
+                result
+                    .formats
+                    .entry(xf.format)
+                    .or_insert_with(|| FormatCode::new(code, render_dates));
+            }
+            result.date_formats.push(
+                result
+                    .formats
+                    .get(&xf.format)
+                    .map_or(DateFormat::Other, |code| code.kind),
+            );
+        }
+        Ok(result)
     }
 
-    pub(super) fn format(&self, index: usize) -> Option<&str> {
+    pub(super) fn date_format(&self, index: usize) -> DateFormat {
+        self.date_formats.get(index).copied().unwrap_or(DateFormat::Other)
+    }
+
+    pub(super) fn render_date(&self, index: usize, value: crate::ExcelDateTime) -> String {
+        self.format(index)
+            .map_or_else(|| value.to_string(), |code| code.render(value))
+    }
+
+    fn format(&self, index: usize) -> Option<&FormatCode> {
         let (xf, _) = self.cells.get(index)?;
-        self.formats
-            .get(&xf.format)
-            .map(String::as_str)
-            .or_else(|| date::builtin_format(xf.format))
+        self.formats.get(&xf.format)
     }
 
     pub(super) fn style_bytes(&self, index: usize) -> usize {
-        self.format(index).map_or(0, str::len)
+        self.format(index).map_or(0, |format| format.code.len())
             + self
                 .cells
                 .get(index)
@@ -149,7 +178,7 @@ impl Styles {
             .get(xf.border)
             .filter(|b| !b.parts().is_empty())
             .cloned();
-        style.format = self.format(index).map(str::to_owned);
+        style.format = self.format(index).map(|format| format.code.to_string());
         Some(style)
     }
 }

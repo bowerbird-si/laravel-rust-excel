@@ -295,6 +295,54 @@
                     ]
                 }
             ]
+        },
+        {
+            "id": "csv-typed-cells",
+            "raw_base64": "Qm9vbFQsQm9vbEYsRGF0ZVRpbWUsRHVyYXRpb24KMSwwLDIwMjYtMDMtMTVUMTQ6MzA6NDUrMDA6MDAsUDBZME0wRFQySDMwTTE1UzBGCg==",
+            "rows": [
+                {
+                    "row_num": 1,
+                    "cells": [
+                        {
+                            "type": "string",
+                            "value": "BoolT"
+                        },
+                        {
+                            "type": "string",
+                            "value": "BoolF"
+                        },
+                        {
+                            "type": "string",
+                            "value": "DateTime"
+                        },
+                        {
+                            "type": "string",
+                            "value": "Duration"
+                        }
+                    ]
+                },
+                {
+                    "row_num": 2,
+                    "cells": [
+                        {
+                            "type": "string",
+                            "value": "1"
+                        },
+                        {
+                            "type": "string",
+                            "value": "0"
+                        },
+                        {
+                            "type": "string",
+                            "value": "2026-03-15T14:30:45+00:00"
+                        },
+                        {
+                            "type": "string",
+                            "value": "P0Y0M0DT2H30M15S0F"
+                        }
+                    ]
+                }
+            ]
         }
     ]
 }

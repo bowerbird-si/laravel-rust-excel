@@ -12,7 +12,7 @@ use crate::{
 
 use super::{
     SheetMetadata, WorkbookProperties, XlsxWriteOptions, date, reader::parse_range, styles::StyleWriter,
-    validate_sheet_name, xml_guard::escape_excel,
+    validate_sheet_name, xml_guard::escape_excel, zip_guard::from_io,
 };
 
 pub(super) const SHEET_NS: &str = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
@@ -25,7 +25,41 @@ const HEADER: &str = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>"
 struct CurrentSheet {
     metadata: SheetMetadata,
     rows: u64,
-    xml: BufWriter<File>,
+    xml: StagingWriter,
+}
+
+struct StagingWriter {
+    file: BufWriter<File>,
+    limit: Option<u64>,
+    bytes: u64,
+    exceeded: bool,
+}
+
+impl StagingWriter {
+    fn limit_error(limit: u64) -> ExcelError {
+        ExcelError::LimitExceeded {
+            kind: LimitKind::TotalUncompressedBytes,
+            limit,
+        }
+    }
+}
+
+impl Write for StagingWriter {
+    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+        if let Some(limit) = self.limit
+            && (self.exceeded || buf.len() as u64 > limit.saturating_sub(self.bytes))
+        {
+            self.exceeded = true;
+            return Err(io::Error::other(Self::limit_error(limit)));
+        }
+        let written = self.file.write(buf)?;
+        self.bytes += written as u64;
+        Ok(written)
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        self.file.flush()
+    }
 }
 
 /// Streaming OpenSpout XLSX writer.
@@ -37,6 +71,7 @@ pub struct XlsxWriter<W: Write + Seek> {
     styles: StyleWriter,
     strings: HashMap<String, usize>,
     string_count: u64,
+    staging_bytes: u64,
 }
 
 impl<W: Write + Seek> XlsxWriter<W> {
@@ -50,6 +85,7 @@ impl<W: Write + Seek> XlsxWriter<W> {
             styles: StyleWriter::new(),
             strings: HashMap::new(),
             string_count: 0,
+            staging_bytes: 0,
         }
     }
 
@@ -71,7 +107,12 @@ impl<W: Write + Seek> XlsxWriter<W> {
         self.finish_sheet()?;
         self.current = Some(CurrentSheet {
             metadata,
-            xml: BufWriter::new(tempfile::tempfile()?),
+            xml: StagingWriter {
+                file: BufWriter::new(tempfile::tempfile()?),
+                limit: self.options.max_staging_bytes,
+                bytes: self.staging_bytes,
+                exceeded: false,
+            },
             rows: 0,
         });
         Ok(())
@@ -94,6 +135,13 @@ impl<W: Write + Seek> XlsxWriter<W> {
 
     /// Streams a row to the current worksheet, creating `Sheet1` on first use.
     pub fn write_row(&mut self, row: &Row) -> Result<()> {
+        self.stage_row(row).map_err(|error| match error {
+            ExcelError::Io(error) => from_io(error),
+            other => other,
+        })
+    }
+
+    fn stage_row(&mut self, row: &Row) -> Result<()> {
         if self.current.is_none() {
             self.default_sheet()?;
         }
@@ -139,6 +187,11 @@ impl<W: Write + Seek> XlsxWriter<W> {
     }
 
     fn finish_sheet(&mut self) -> Result<()> {
+        if let Some(limit) = self.options.max_staging_bytes
+            && self.current.as_ref().is_some_and(|sheet| sheet.xml.exceeded)
+        {
+            return Err(StagingWriter::limit_error(limit));
+        }
         let Some(mut current) = self.current.take() else {
             return Ok(());
         };
@@ -148,15 +201,16 @@ impl<W: Write + Seek> XlsxWriter<W> {
         )?;
         validate_layout(&current.metadata)?;
         current.xml.flush()?;
-        current.xml.get_mut().rewind()?;
+        current.xml.file.get_mut().rewind()?;
         self.part(&format!("xl/worksheets/sheet{}.xml", self.sheets.len() + 1))?;
         write!(self.zip, r#"<worksheet xmlns="{SHEET_NS}" xmlns:r="{DOC_REL}">"#)?;
         write_layout_header(&mut self.zip, &current.metadata)?;
         write!(self.zip, "<sheetData>")?;
-        io::copy(&mut BufReader::new(current.xml.get_mut()), &mut self.zip)?;
+        io::copy(&mut BufReader::new(current.xml.file.get_mut()), &mut self.zip)?;
         write!(self.zip, "</sheetData>")?;
         write_layout_footer(&mut self.zip, &current.metadata)?;
         write!(self.zip, "</worksheet>")?;
+        self.staging_bytes = current.xml.bytes;
         self.sheets.push(current.metadata);
         Ok(())
     }

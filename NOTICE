@@ -1,8 +1,14 @@
 laravel-rust-excel
 Copyright (c) 2026 Bowerbird SI. MIT License (see LICENSE).
 
-This software reproduces the behaviour of, and includes code translated from, the following projects.
-Their notices follow.
+This package reproduces the observable behaviour of the projects listed below.
+The Rust streaming XLSX and CSV engine in `laravel-rust-excel-core` is written
+natively in Rust from the OOXML (ECMA-376) and RFC 4180 specifications and the
+observable behaviour of `openspout/openspout` v5.16.0 (MIT; upstream records
+earlier Apache-2.0 Box Spout ancestry in its `LICENSE-for-cc42c1d`; no upstream
+OpenSpout or Box Spout source code is copied or translated). The Laravel
+import/export wrapper reproduces the API and behaviour of
+`rap2hpoutre/fast-excel` v5.18.0 (MIT). Both upstream MIT notices follow.
 
 --------------------------------------------------------------------------------
 rap2hpoutre/fast-excel v5.18.0

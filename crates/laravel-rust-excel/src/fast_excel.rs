@@ -11,9 +11,9 @@ use laravel_rust_excel_core::{
 };
 
 use crate::{
-    ColumnFormat, ConfigError, ExcelConfig, ExcelError, ExportSheet, ImportedSheet, ImportedSheets, LazyRows,
-    NamedRow, ReaderLimits, Result, RowInput, SheetSelector, SpreadsheetFormat, download::DownloadFile,
-    style::Style, xlsx::XlsxWriteOptions,
+    ColumnFormat, ConfigError, ExcelConfig, ExcelError, ExportSheet, ImportedSheets, LazyRows, NamedRow,
+    ReaderLimits, Result, RowInput, SheetSelector, SpreadsheetFormat, download::DownloadFile, style::Style,
+    xlsx::XlsxWriteOptions,
 };
 
 const XLSX_MIME: &str = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
@@ -62,7 +62,9 @@ impl FastExcel {
         self
     }
 
-    /// Adds the `_sheet` key to imported rows, like FastExcel `withSheetContext`.
+    /// Uses FastExcel's `withSheetContext` convention.
+    ///
+    /// Rust sheet callbacks already receive the worksheet name as their first argument.
     pub fn with_sheet_context(mut self) -> Self {
         self.engine = self.engine.with_sheet_context();
         self
@@ -258,18 +260,20 @@ impl FastExcel {
     pub fn import_sheets_with<T>(
         &self,
         path: impl AsRef<Path>,
-        callback: impl FnMut(NamedRow) -> Option<T>,
+        callback: impl FnMut(&str, NamedRow) -> Option<T>,
     ) -> Result<ImportedSheets<T>> {
-        Ok(map_sheets(self.import_sheets(path)?, callback))
+        self.engine.import_sheets_path_with(path, callback)
     }
 
     /// Maps uploaded FastExcel `importSheets` rows with a callback, skipping `None` results.
     pub fn import_sheets_uploaded_with<T>(
         &self,
         file: &UploadedFile,
-        callback: impl FnMut(NamedRow) -> Option<T>,
+        callback: impl FnMut(&str, NamedRow) -> Option<T>,
     ) -> Result<ImportedSheets<T>> {
-        Ok(map_sheets(self.import_sheets_uploaded(file)?, callback))
+        let (reader, extension, mime) = upload_source(file)?;
+        self.engine
+            .import_sheets_reader_with(reader, extension, mime, callback)
     }
 
     /// Writes rows to an XLSX or CSV path, like FastExcel `export`.
@@ -321,8 +325,8 @@ impl FastExcel {
         I: IntoIterator,
         I::Item: Into<RowInput>,
     {
-        self.download_using(filename.as_ref(), |file, format| {
-            self.engine.export_writer(file, format, rows).map(|_| ())
+        self.download_using(filename.as_ref(), |engine, file, format| {
+            engine.export_writer(file, format, rows).map(|_| ())
         })
     }
 
@@ -350,15 +354,15 @@ impl FastExcel {
         I: IntoIterator,
         I::Item: Into<RowInput>,
     {
-        self.download_using(filename.as_ref(), |file, format| {
-            self.engine.export_sheets_writer(file, format, sheets).map(|_| ())
+        self.download_using(filename.as_ref(), |engine, file, format| {
+            engine.export_sheets_writer(file, format, sheets).map(|_| ())
         })
     }
 
     fn download_using(
         &self,
         filename: &str,
-        write: impl FnOnce(&mut DownloadFile, SpreadsheetFormat) -> Result<()>,
+        write: impl FnOnce(&FastExcelEngine, &mut DownloadFile, SpreadsheetFormat) -> Result<()>,
     ) -> Result<Download> {
         let filename = sanitize_download_filename(filename);
         let format = detect_format_from_path(Path::new(&filename))?;
@@ -372,7 +376,11 @@ impl FastExcel {
             }
         };
         let mut file = DownloadFile::new(self.limits.max_archive_bytes())?;
-        let result = write(&mut file, format);
+        let engine = self.engine.clone().configure_xlsx_write_options(|options| {
+            let limit = self.limits.max_total_uncompressed_bytes();
+            options.max_staging_bytes = Some(options.max_staging_bytes.map_or(limit, |cap| cap.min(limit)));
+        });
+        let result = write(&engine, &mut file, format);
         file.into_download(result, filename, mime)
     }
 }
@@ -395,19 +403,6 @@ fn upload_source(file: &UploadedFile) -> Result<(File, Option<&str>, Option<&str
         .filter(|kind| matches!(*kind, XLSX_MIME | ODS_MIME))
         .or_else(|| file.client_content_type());
     Ok((reader, file.client_extension(), mime))
-}
-
-fn map_sheets<T>(
-    sheets: ImportedSheets,
-    mut callback: impl FnMut(NamedRow) -> Option<T>,
-) -> ImportedSheets<T> {
-    sheets
-        .into_iter()
-        .map(|sheet| ImportedSheet {
-            name: sheet.name,
-            rows: sheet.rows.into_iter().filter_map(&mut callback).collect(),
-        })
-        .collect()
 }
 
 fn canonical_path(path: &Path) -> PathBuf {

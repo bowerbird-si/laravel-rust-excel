@@ -1,9 +1,9 @@
 //! Parser entry points shared by libFuzzer and the core corpus regression test.
 
-use std::io::Cursor;
+use std::io::{Cursor, Read};
 
 use laravel_rust_excel_core::{
-    ReaderLimits,
+    FastExcelEngine, ReaderLimits, SpreadsheetFormat,
     csv::{CsvReadOptions, CsvReader},
     format::{column_ref_to_index, detect_format_from_hints},
     formula::escape_csv_formula,
@@ -27,18 +27,41 @@ fn limits() -> ReaderLimits {
         .with_max_styles(128)
         .with_max_sheets(8)
         .with_max_xml_depth(32)
+        .with_max_materialized_bytes(256 * 1024)
+        .with_max_materialized_cells(4096)
 }
 
 /// Drains every worksheet accepted by the bounded OpenSpout XLSX reader.
 pub fn parse_xlsx(data: &[u8]) {
-    let mut options = XlsxReadOptions::default();
-    options.limits = limits();
-    if let Ok(mut workbook) = XlsxReader::new(Cursor::new(data), options) {
-        for index in 0..workbook.sheets().len() {
-            if let Ok(rows) = workbook.sheet(index) {
-                for _ in rows {}
+    for load_layout in [false, true] {
+        let mut options = XlsxReadOptions::default();
+        options.limits = limits();
+        options.should_load_merge_cells = load_layout;
+        options.should_format_dates = load_layout;
+        options.should_preserve_empty_rows = load_layout;
+        if let Ok(mut workbook) = XlsxReader::new(Cursor::new(data), options) {
+            for index in 0..workbook.sheets().len() {
+                if let Ok(rows) = workbook.sheet(index) {
+                    for _ in rows {}
+                }
             }
         }
+    }
+
+    let engine = FastExcelEngine::new().limits(limits()).without_headers();
+    if let Ok(rows) = engine.import_reader(Cursor::new(data), Some("xlsx"), None)
+        && let Ok(workbook) = engine.export_writer(Cursor::new(Vec::new()), SpreadsheetFormat::Xlsx, rows)
+    {
+        let mut archive =
+            zip::ZipArchive::new(workbook).unwrap_or_else(|error| panic!("generated XLSX archive: {error}"));
+        let mut sheet = archive
+            .by_name("xl/worksheets/sheet1.xml")
+            .unwrap_or_else(|error| panic!("generated worksheet: {error}"));
+        let mut xml = String::new();
+        sheet
+            .read_to_string(&mut xml)
+            .unwrap_or_else(|error| panic!("generated worksheet XML: {error}"));
+        assert!(!xml.contains("<f>"));
     }
 }
 

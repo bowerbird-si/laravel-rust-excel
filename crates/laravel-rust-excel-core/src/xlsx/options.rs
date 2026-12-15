@@ -182,6 +182,9 @@ pub struct XlsxWriteOptions {
     pub properties: WorkbookProperties,
     /// Optional ZIP deflate level (`0` for stored, `1..=9` for deflated; `None` uses default deflate).
     pub compression_level: Option<u8>,
+    /// Maximum uncompressed worksheet XML bytes staged across the workbook.
+    /// FastExcel downloads set this from the total uncompressed reader limit.
+    pub max_staging_bytes: Option<u64>,
 }
 
 impl Default for XlsxWriteOptions {
@@ -193,6 +196,7 @@ impl Default for XlsxWriteOptions {
             columns: Vec::new(),
             properties: WorkbookProperties::default(),
             compression_level: None,
+            max_staging_bytes: None,
         }
     }
 }

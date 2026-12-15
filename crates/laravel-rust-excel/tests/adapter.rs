@@ -1,6 +1,6 @@
 //! FastExcel integration with Laravel configuration, uploads, and downloads.
 
-use std::{fs, path::Path, sync::mpsc};
+use std::{fs, io::Read, path::Path, sync::mpsc};
 
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use laravel::{
@@ -14,7 +14,7 @@ use laravel::{
     validation::Valid,
 };
 use laravel_rust_excel::{
-    CellValue, ExcelConfig, ExcelError, ExcelFactory, ExportSheet, FastExcel, FastExcelServiceProvider,
+    Cell, CellValue, ExcelConfig, ExcelError, ExcelFactory, ExportSheet, FastExcel, FastExcelServiceProvider,
     LimitKind, NamedRow, ReaderLimits, RowInput, SheetCollection, fastexcel,
 };
 use serde::Deserialize;
@@ -38,6 +38,7 @@ async fn service_provider_registers_and_validates_config() {
         .with_env("EXCEL_CSV_DELIMITER", ";")
         .with_env("EXCEL_CSV_BOM", "false")
         .with_env("EXCEL_MAX_ROWS", "20")
+        .with_env("EXCEL_MAX_MATERIALIZED_BYTES", "8192")
         .with_env("EXCEL_MAX_UNCOMPRESSED_BYTES", "4096")
         .create();
     app.boot().await.unwrap();
@@ -47,6 +48,7 @@ async fn service_provider_registers_and_validates_config() {
     assert!(!config.csv_bom);
     assert!(config.escape_formulas);
     assert_eq!(config.reader_limits().max_rows(), 20);
+    assert_eq!(config.reader_limits().max_materialized_bytes(), 8192);
     assert_eq!(config.reader_limits().max_total_uncompressed_bytes(), 4096);
 
     let factory = app.resolve::<ExcelFactory>().await;
@@ -114,7 +116,8 @@ fn fastexcel_helper_exports_and_imports_roundtrip() {
     excel.export_sheets(&path, sheets).unwrap();
     let actual = excel
         .with_sheets_names()
-        .import_sheets_with(&path, |row| {
+        .import_sheets_with(&path, |name, row| {
+            assert!(matches!(name, "Sheet1" | "Pending"));
             (row.get("Id") == Some(&CellValue::Int(2))).then_some(row)
         })
         .unwrap();
@@ -234,7 +237,8 @@ async fn import_uploaded_file_with_and_without_extension_matches_php_fixtures() 
         assert!(sheets[0].name.is_some());
         assert_eq!(fixture_rows(&sheets[0].rows), fixture.sniff_xlsx_rows);
         let mapped = excel
-            .import_sheets_uploaded_with(&file, |row| {
+            .import_sheets_uploaded_with(&file, |name, row| {
+                assert_eq!(Some(name), sheets[0].name.as_deref());
                 (row.get("id") == Some(&CellValue::Int(1))).then_some(row)
             })
             .unwrap();
@@ -379,5 +383,176 @@ async fn download_streams_xlsx_and_csv_with_sanitized_headers_and_formula_protec
             kind: LimitKind::ArchiveBytes,
             limit: 4
         })
+    ));
+}
+
+fn sheet_xml(path: &Path) -> String {
+    let mut archive = ok(zip::ZipArchive::new(ok(fs::File::open(path))));
+    let mut sheet = ok(archive.by_name("xl/worksheets/sheet1.xml"));
+    let mut xml = String::new();
+    ok(sheet.read_to_string(&mut xml));
+    xml
+}
+
+#[tokio::test]
+async fn uploaded_formula_caches_are_values_in_xlsx_and_csv_downloads() {
+    let directory = ok(tempfile::tempdir());
+    let (sender, received) = mpsc::channel();
+    let app = Application::configure()
+        .for_testing(directory.path())
+        .with_routing(move |routing, _| {
+            routing.web(move |routes| {
+                routes.post("/upload", async move |Valid(form): Valid<SpreadsheetUpload>| {
+                    ok(sender.send(form.file));
+                    StatusCode::OK
+                });
+            });
+        })
+        .create();
+
+    let excel = fastexcel().configure_csv(b',', b'"', "UTF-8", false);
+    let source = directory.path().join("source.xlsx");
+    let formula = |source: &str, value| {
+        Cell::new(CellValue::Formula {
+            formula: source.into(),
+            computed: Some(Box::new(value)),
+        })
+    };
+    let trigger = "=CMD|'/C echo test'!A0";
+    ok(excel.export(
+        &source,
+        [RowInput::named([
+            ("Number", formula("=SUM(A1:A2)", CellValue::Int(42))),
+            ("Empty", Cell::formula("=1+1")),
+            ("Text", formula("=\"formula-looking text\"", text(trigger))),
+        ])],
+    ));
+    assert_eq!(sheet_xml(&source).matches("<f>").count(), 3);
+
+    let file = upload(
+        &app,
+        &received,
+        Attachment::from_data(ok(fs::read(source)), "upload.xlsx").mime(XLSX),
+    )
+    .await;
+    let rows = ok(excel.import_uploaded(&file));
+    assert_eq!(
+        rows,
+        [NamedRow::new([
+            ("Number", CellValue::Int(42)),
+            ("Empty", CellValue::Empty),
+            ("Text", text(trigger)),
+        ])]
+    );
+    assert_eq!(
+        ok(ok(excel.import_lazy_uploaded(&file)).collect::<laravel_rust_excel::Result<Vec<_>>>()),
+        rows
+    );
+    assert_eq!(ok(excel.import_sheets_uploaded(&file))[0].rows, rows);
+
+    let xlsx = directory.path().join("report.xlsx");
+    save_download(
+        ok(excel.download("report.xlsx", rows.clone())),
+        &xlsx,
+        XLSX,
+        "report.xlsx",
+    )
+    .await;
+    assert!(!sheet_xml(&xlsx).contains("<f>"));
+    assert_eq!(ok(excel.import(&xlsx)), rows);
+
+    let csv = directory.path().join("report.csv");
+    save_download(
+        ok(excel.download("report.csv", rows)),
+        &csv,
+        "text/csv; charset=utf-8",
+        "report.csv",
+    )
+    .await;
+    assert_eq!(
+        ok(excel.import(&csv))[0].get("Text"),
+        Some(&text(&format!("'{trigger}")))
+    );
+    assert!(ok(fs::read_to_string(csv)).contains("42,,"));
+
+    let authored = directory.path().join("authored.xlsx");
+    let download = ok(excel.download(
+        "authored.xlsx",
+        [RowInput::positional([Cell::formula("=SUM(A2:B2)")])],
+    ));
+    save_download(download, &authored, XLSX, "authored.xlsx").await;
+    assert!(sheet_xml(&authored).contains("<f>SUM(A2:B2)</f>"));
+}
+
+#[test]
+fn sheet_context_passes_name_without_replacing_the_users_column() {
+    let directory = ok(tempfile::tempdir());
+    let path = directory.path().join("context.xlsx");
+    let excel = fastexcel().with_sheet_context();
+    let rows = [NamedRow::new([("_sheet", text("user value"))])];
+    ok(excel.export_sheets(&path, [ExportSheet::named("Orders", rows.clone())]));
+    assert_eq!(ok(excel.import_sheets(&path))[0].rows, rows);
+    let mapped = ok(excel.import_sheets_with(&path, |name, row| {
+        assert_eq!(name, "Orders");
+        assert_eq!(row.get("_sheet"), Some(&text("user value")));
+        Some(NamedRow::new([("_sheet", text(name))]))
+    }));
+    assert_eq!(mapped[0].name, None);
+    assert_eq!(mapped[0].rows[0].get("_sheet"), Some(&text("Orders")));
+}
+
+#[test]
+fn autosize_width_bounds_are_validated_on_export() {
+    let directory = ok(tempfile::tempdir());
+    for (enabled, max, min) in [
+        (true, 0.0, 0.0),
+        (true, -1.0, 0.0),
+        (true, 255.1, 0.0),
+        (true, 10.0, -0.5),
+        (true, 10.0, 11.0),
+        (true, f64::NAN, 1.0),
+        (true, 60.0, f64::NAN),
+        (false, 0.0, 0.0),
+    ] {
+        let excel = fastexcel().auto_size_columns(enabled, max, min);
+        assert!(matches!(
+            excel.export(
+                directory.path().join("bad.xlsx"),
+                [RowInput::positional([text("value")])]
+            ),
+            Err(ExcelError::InvalidArgument(_))
+        ));
+    }
+    let path = directory.path().join("good.xlsx");
+    ok(fastexcel()
+        .auto_size_columns(true, 255.0, 0.0)
+        .export(path, [RowInput::positional([text("value")])]));
+}
+
+#[test]
+fn download_stops_pulling_rows_when_the_xlsx_staging_budget_is_exceeded() {
+    let excel = fastexcel()
+        .without_headers()
+        .limits(ReaderLimits::default().with_max_total_uncompressed_bytes(100));
+    let large = || RowInput::positional([text(&"x".repeat(8192))]);
+    let small = || RowInput::positional([text("small")]);
+    let assert_quota = |result: laravel_rust_excel::Result<Download>| {
+        assert!(matches!(
+            result,
+            Err(ExcelError::LimitExceeded {
+                kind: LimitKind::TotalUncompressedBytes,
+                limit: 100
+            })
+        ));
+    };
+    let rows = std::iter::once(large()).chain(std::iter::from_fn(|| panic!("read past quota")));
+    assert_quota(excel.download("large.xlsx", rows));
+    assert_quota(excel.download_with("large.xlsx", [0], |_| large()));
+    assert_quota(excel.download_sheets(
+        "large.xlsx",
+        [
+            ExportSheet::named("First", [small()]),
+            ExportSheet::named("Second", [small()]),
+        ],
     ));
 }

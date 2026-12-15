@@ -18,8 +18,8 @@
     "files": {
         "fastexcel-export.json": 13,
         "fastexcel-import.json": 9,
-        "openspout-csv.json": 4,
-        "openspout-xlsx.json": 10
+        "openspout-csv.json": 5,
+        "openspout-xlsx.json": 11
     },
-    "total_cases": 36
+    "total_cases": 38
 }

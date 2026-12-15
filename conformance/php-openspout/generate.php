@@ -580,6 +580,42 @@ try {
     ];
 
     // -----------------------------------------------------------------------
+    // XLSX Case 11: Package-root relationship targets (/xl/worksheets/sheet1.xml)
+    // -----------------------------------------------------------------------
+    $entriesPkgRoot = [
+        '[Content_Types].xml' => $entries1904['[Content_Types].xml'],
+        '_rels/.rels' => '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            . '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+            . '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="/xl/workbook.xml"/>'
+            . '</Relationships>',
+        'xl/_rels/workbook.xml.rels' => '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            . '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+            . '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="/xl/worksheets/sheet1.xml"/>'
+            . '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="/xl/styles.xml"/>'
+            . '</Relationships>',
+        'xl/styles.xml' => $entries1904['xl/styles.xml'],
+        'xl/workbook.xml' => '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            . '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
+            . '<sheets><sheet name="PkgRoot" sheetId="1" r:id="rId1"/></sheets>'
+            . '</workbook>',
+        'xl/worksheets/sheet1.xml' => '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            . '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+            . '<sheetData>'
+            . '<row r="1"><c r="A1" t="inlineStr"><is><t>Header</t></is></c></row>'
+            . '<row r="2"><c r="A2" t="inlineStr"><is><t>PackageRootOK</t></is></c></row>'
+            . '</sheetData>'
+            . '</worksheet>',
+    ];
+    ksort($entriesPkgRoot, SORT_STRING);
+    $canonical = $xlsxOutDir . '/xlsx-package-root-rels.xlsx';
+    file_put_contents($canonical, build_deterministic_store_zip($entriesPkgRoot));
+    $xlsxCases[] = [
+        'id' => 'xlsx-package-root-rels',
+        'file' => 'xlsx/xlsx-package-root-rels.xlsx',
+        'sheets' => read_xlsx_data($canonical),
+    ];
+
+    // -----------------------------------------------------------------------
     // CSV Case 1: Basic BOM, quoting, embedded commas/quotes/newlines
     // -----------------------------------------------------------------------
     $csvPath = $tmpDir . '/csv-basic.csv';
@@ -650,6 +686,27 @@ try {
         'raw_base64' => base64_encode($csvEmptyRaw),
         'rows_skip_empty' => read_csv_data($csvEmptyPath, new CsvReaderOptions(SHOULD_PRESERVE_EMPTY_ROWS: false)),
         'rows_preserve_empty' => read_csv_data($csvEmptyPath, new CsvReaderOptions(SHOULD_PRESERVE_EMPTY_ROWS: true)),
+    ];
+
+    // -----------------------------------------------------------------------
+    // CSV Case 5: Typed cells (bool true/false, DateTime, DateInterval)
+    // -----------------------------------------------------------------------
+    $csvTypedPath = $tmpDir . '/csv-typed.csv';
+    $csvTypedWriter = new CsvWriter(new CsvWriterOptions(SHOULD_ADD_BOM: false, EOL: "\n"));
+    $csvTypedWriter->openToFile($csvTypedPath);
+    $csvTypedWriter->addRow(Row::fromValues(['BoolT', 'BoolF', 'DateTime', 'Duration']));
+    $csvTypedWriter->addRow(Row::fromValues([
+        true,
+        false,
+        new DateTimeImmutable('2026-03-15 14:30:45'),
+        new DateInterval('PT2H30M15S'),
+    ]));
+    $csvTypedWriter->close();
+    $csvTypedRaw = file_get_contents($csvTypedPath);
+    $csvCases[] = [
+        'id' => 'csv-typed-cells',
+        'raw_base64' => base64_encode($csvTypedRaw),
+        'rows' => read_csv_data($csvTypedPath),
     ];
 
     write_json_fixture($fixturesDir . '/openspout-xlsx.json', [

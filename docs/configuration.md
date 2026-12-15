@@ -17,7 +17,8 @@ Configure application-wide CSV defaults, formula protection, and untrusted sprea
 | `EXCEL_MAX_ROWS` | `max_rows` | `1048576` | Maximum worksheet row count or row coordinate |
 | `EXCEL_MAX_COLUMNS` | `max_columns` | `16384` | Maximum worksheet column count or column coordinate (`XFD`) |
 | `EXCEL_MAX_CELL_BYTES` | `max_cell_bytes` | `1048576` (1 MiB) | Maximum decoded bytes per cell or XML token |
-| `EXCEL_MAX_UNCOMPRESSED_BYTES` | `max_uncompressed_bytes` | `262144000` (250 MiB) | Maximum total uncompressed bytes across all XLSX archive entries |
+| `EXCEL_MAX_MATERIALIZED_BYTES` | `max_materialized_bytes` | `67108864` (64 MiB) | Cumulative materialized byte budget across eager imports (headers, cells, padding, transpose) |
+| `EXCEL_MAX_UNCOMPRESSED_BYTES` | `max_uncompressed_bytes` | `262144000` (250 MiB) | Maximum total uncompressed bytes across XLSX archive entries and download staging |
 
 ## Validation errors
 

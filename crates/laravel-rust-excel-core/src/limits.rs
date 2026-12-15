@@ -28,6 +28,10 @@ pub struct ReaderLimits {
     pub max_styles: u64,
     /// Maximum number of sheets.
     pub max_sheets: u64,
+    /// Maximum bytes retained or allocated for an eager FastExcel import.
+    pub max_materialized_bytes: u64,
+    /// Maximum cell slots built by an eager FastExcel import, including padding.
+    pub max_materialized_cells: u64,
     /// Maximum XML nesting depth.
     pub max_xml_depth: u64,
 }
@@ -48,6 +52,8 @@ impl Default for ReaderLimits {
             max_shared_strings_bytes: 64 * 1024 * 1024,
             max_styles: 65_536,
             max_sheets: 256,
+            max_materialized_bytes: 64 * 1024 * 1024,
+            max_materialized_cells: 5_000_000,
             max_xml_depth: 64,
         }
     }
@@ -169,6 +175,24 @@ impl ReaderLimits {
     /// Sets the maximum number of sheets.
     pub fn with_max_sheets(mut self, value: u64) -> Self {
         self.max_sheets = value;
+        self
+    }
+    /// Returns the eager FastExcel import byte budget.
+    pub fn max_materialized_bytes(&self) -> u64 {
+        self.max_materialized_bytes
+    }
+    /// Sets the eager FastExcel import byte budget, for example to 32 MiB.
+    pub fn with_max_materialized_bytes(mut self, value: u64) -> Self {
+        self.max_materialized_bytes = value;
+        self
+    }
+    /// Returns the eager FastExcel import cell budget.
+    pub fn max_materialized_cells(&self) -> u64 {
+        self.max_materialized_cells
+    }
+    /// Sets the eager FastExcel import cell budget, for example to 100,000 cells.
+    pub fn with_max_materialized_cells(mut self, value: u64) -> Self {
+        self.max_materialized_cells = value;
         self
     }
     /// Returns the maximum XML nesting depth.

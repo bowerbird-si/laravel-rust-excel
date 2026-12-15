@@ -29,14 +29,23 @@ impl<W: Write> CsvWriter<W> {
             if index != 0 {
                 self.output.write_all(&[self.options.delimiter])?;
             }
-            if let CellValue::String(text) | CellValue::Error(text) = &cell.value {
-                if self.options.escape_formulas {
+            match &cell.value {
+                CellValue::String(text)
+                | CellValue::Error(text)
+                | CellValue::Formula { formula: text, .. }
+                    if self.options.escape_formulas =>
+                {
                     self.field(&escape_csv_formula(text))?;
-                } else {
+                }
+                CellValue::String(text)
+                | CellValue::Error(text)
+                | CellValue::Formula { formula: text, .. } => {
                     self.field(text)?;
                 }
-            } else {
-                self.field(&cell.value.to_string())?;
+                CellValue::Bool(value) => self.field(if *value { "1" } else { "0" })?,
+                CellValue::DateTime(value) => self.field(&format!("{}+00:00", value.to_iso8601()))?,
+                CellValue::DateInterval(value) => self.field(&format!("{}0F", value.to_iso8601()))?,
+                value => self.field(&value.to_string())?,
             }
         }
         self.output.write_all(self.options.eol.as_bytes())?;
