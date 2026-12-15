@@ -1,0 +1,300 @@
+{
+    "schema": 1,
+    "cases": [
+        {
+            "id": "csv-basic-bom-quoting",
+            "raw_base64": "77u/TmFtZSxOb3RlLEFtb3VudAoiQWxpY2UsIEpyLiIsIlNheXMgIiJoaSIiIiw0MgpCb2IsIkxpbmUgMQpMaW5lIDIiLC0zLjUK",
+            "rows": [
+                {
+                    "row_num": 1,
+                    "cells": [
+                        {
+                            "type": "string",
+                            "value": "Name"
+                        },
+                        {
+                            "type": "string",
+                            "value": "Note"
+                        },
+                        {
+                            "type": "string",
+                            "value": "Amount"
+                        }
+                    ]
+                },
+                {
+                    "row_num": 2,
+                    "cells": [
+                        {
+                            "type": "string",
+                            "value": "Alice, Jr."
+                        },
+                        {
+                            "type": "string",
+                            "value": "Says \"hi\""
+                        },
+                        {
+                            "type": "string",
+                            "value": "42"
+                        }
+                    ]
+                },
+                {
+                    "row_num": 3,
+                    "cells": [
+                        {
+                            "type": "string",
+                            "value": "Bob"
+                        },
+                        {
+                            "type": "string",
+                            "value": "Line 1\nLine 2"
+                        },
+                        {
+                            "type": "string",
+                            "value": "-3.5"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "id": "csv-custom-delimiter-enclosure",
+            "delimiter": ";",
+            "enclosure": "#",
+            "bom": false,
+            "eol": "\r\n",
+            "raw_base64": "Q29kZTtEZXNjDQojQTsxIzsjSGFzICMjaGFzaCMjIGluc2lkZSMNCg==",
+            "rows": [
+                {
+                    "row_num": 1,
+                    "cells": [
+                        {
+                            "type": "string",
+                            "value": "Code"
+                        },
+                        {
+                            "type": "string",
+                            "value": "Desc"
+                        }
+                    ]
+                },
+                {
+                    "row_num": 2,
+                    "cells": [
+                        {
+                            "type": "string",
+                            "value": "A;1"
+                        },
+                        {
+                            "type": "string",
+                            "value": "Has #hash# inside"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "id": "csv-encodings",
+            "samples": {
+                "UTF-16LE": {
+                    "raw_base64": "//5OAGEAbQBlACwAQwBpAHQAeQAKAEMAYQBmAOkALABNAPwAbgBjAGgAZQBuAAoA",
+                    "rows": [
+                        {
+                            "row_num": 1,
+                            "cells": [
+                                {
+                                    "type": "string",
+                                    "value": "Name"
+                                },
+                                {
+                                    "type": "string",
+                                    "value": "City"
+                                }
+                            ]
+                        },
+                        {
+                            "row_num": 2,
+                            "cells": [
+                                {
+                                    "type": "string",
+                                    "value": "Café"
+                                },
+                                {
+                                    "type": "string",
+                                    "value": "München"
+                                }
+                            ]
+                        },
+                        {
+                            "row_num": 3,
+                            "cells": [
+                                {
+                                    "type": "empty",
+                                    "value": null
+                                }
+                            ]
+                        }
+                    ]
+                },
+                "ISO-8859-1": {
+                    "raw_base64": "TmFtZSxDaXR5CkNhZuksTfxuY2hlbgo=",
+                    "rows": [
+                        {
+                            "row_num": 1,
+                            "cells": [
+                                {
+                                    "type": "string",
+                                    "value": "Name"
+                                },
+                                {
+                                    "type": "string",
+                                    "value": "City"
+                                }
+                            ]
+                        },
+                        {
+                            "row_num": 2,
+                            "cells": [
+                                {
+                                    "type": "string",
+                                    "value": "Café"
+                                },
+                                {
+                                    "type": "string",
+                                    "value": "München"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                "GBK": {
+                    "raw_base64": "TmFtZSxDaXR5CrLiytQssbG+qQo=",
+                    "rows": [
+                        {
+                            "row_num": 1,
+                            "cells": [
+                                {
+                                    "type": "string",
+                                    "value": "Name"
+                                },
+                                {
+                                    "type": "string",
+                                    "value": "City"
+                                }
+                            ]
+                        },
+                        {
+                            "row_num": 2,
+                            "cells": [
+                                {
+                                    "type": "string",
+                                    "value": "测试"
+                                },
+                                {
+                                    "type": "string",
+                                    "value": "北京"
+                                }
+                            ]
+                        }
+                    ]
+                }
+            }
+        },
+        {
+            "id": "csv-preserve-empty-rows",
+            "raw_base64": "QSxCCjEsMgoKMyw0Cg==",
+            "rows_skip_empty": [
+                {
+                    "row_num": 1,
+                    "cells": [
+                        {
+                            "type": "string",
+                            "value": "A"
+                        },
+                        {
+                            "type": "string",
+                            "value": "B"
+                        }
+                    ]
+                },
+                {
+                    "row_num": 2,
+                    "cells": [
+                        {
+                            "type": "string",
+                            "value": "1"
+                        },
+                        {
+                            "type": "string",
+                            "value": "2"
+                        }
+                    ]
+                },
+                {
+                    "row_num": 3,
+                    "cells": [
+                        {
+                            "type": "string",
+                            "value": "3"
+                        },
+                        {
+                            "type": "string",
+                            "value": "4"
+                        }
+                    ]
+                }
+            ],
+            "rows_preserve_empty": [
+                {
+                    "row_num": 1,
+                    "cells": [
+                        {
+                            "type": "string",
+                            "value": "A"
+                        },
+                        {
+                            "type": "string",
+                            "value": "B"
+                        }
+                    ]
+                },
+                {
+                    "row_num": 2,
+                    "cells": [
+                        {
+                            "type": "string",
+                            "value": "1"
+                        },
+                        {
+                            "type": "string",
+                            "value": "2"
+                        }
+                    ]
+                },
+                {
+                    "row_num": 3,
+                    "cells": [
+                        {
+                            "type": "empty",
+                            "value": null
+                        }
+                    ]
+                },
+                {
+                    "row_num": 4,
+                    "cells": [
+                        {
+                            "type": "string",
+                            "value": "3"
+                        },
+                        {
+                            "type": "string",
+                            "value": "4"
+                        }
+                    ]
+                }
+            ]
+        }
+    ]
+}

@@ -1,0 +1,18 @@
+{
+    "name": "bowerbird-si/laravel-rust-excel-openspout-conformance",
+    "description": "Pinned PHP oracle for openspout/openspout v5.16.0 conformance fixtures.",
+    "type": "project",
+    "license": "MIT",
+    "require": {
+        "php": "^8.2",
+        "ext-zip": "*",
+        "ext-xmlreader": "*",
+        "ext-xmlwriter": "*",
+        "ext-mbstring": "*",
+        "openspout/openspout": "5.16.0"
+    },
+    "config": {
+        "sort-packages": true,
+        "allow-plugins": {}
+    }
+}

@@ -1,0 +1,25 @@
+{
+    "format_version": 1,
+    "generator": "conformance/generate.sh",
+    "php": "8.5.12",
+    "extensions": {
+        "mbstring": "8.5.12",
+        "xmlreader": "8.5.12",
+        "xmlwriter": "8.5.12",
+        "zip": "1.22.8"
+    },
+    "packages": {
+        "illuminate/support": "v13.46.0",
+        "openspout/openspout": "v5.16.0",
+        "openspout/openspout (fast-excel dep)": "v4.33.0",
+        "rap2hpoutre/fast-excel": "v5.18.0",
+        "symfony/http-foundation": "v8.2.1"
+    },
+    "files": {
+        "fastexcel-export.json": 13,
+        "fastexcel-import.json": 9,
+        "openspout-csv.json": 4,
+        "openspout-xlsx.json": 10
+    },
+    "total_cases": 36
+}

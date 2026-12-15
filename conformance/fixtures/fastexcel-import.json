@@ -1,0 +1,294 @@
+{
+    "schema": 1,
+    "cases": [
+        {
+            "id": "fe-import-basic-xlsx",
+            "file": "xlsx/fe-export-basic.xlsx",
+            "rows": [
+                {
+                    "id": 1,
+                    "name": "Jane",
+                    "score": 98.5
+                },
+                {
+                    "id": 2,
+                    "name": "John",
+                    "score": 87
+                }
+            ]
+        },
+        {
+            "id": "fe-import-without-headers",
+            "file": "xlsx/fe-export-basic.xlsx",
+            "rows": [
+                [
+                    "id",
+                    "name",
+                    "score"
+                ],
+                [
+                    1,
+                    "Jane",
+                    98.5
+                ],
+                [
+                    2,
+                    "John",
+                    87
+                ]
+            ]
+        },
+        {
+            "id": "fe-import-headers-normalization",
+            "file": "xlsx/fe-import-headers-edge.xlsx",
+            "rows": [
+                {
+                    "Name": "A",
+                    "column_2": "B",
+                    "Name_2": "C",
+                    "2026-05-01 08:15:00": null,
+                    "Name_3": null
+                },
+                {
+                    "Name": "1",
+                    "column_2": "2",
+                    "Name_2": "3",
+                    "2026-05-01 08:15:00": "4",
+                    "Name_3": "5"
+                }
+            ]
+        },
+        {
+            "id": "fe-import-start-header-limit-rows",
+            "file": "xlsx/fe-import-chunked.xlsx",
+            "start_row_2": [
+                {
+                    "ID": 1,
+                    "Label": "r1"
+                },
+                {
+                    "ID": 2,
+                    "Label": "r2"
+                },
+                {
+                    "ID": 3,
+                    "Label": "r3"
+                },
+                {
+                    "ID": 4,
+                    "Label": "r4"
+                }
+            ],
+            "header_2_start_4_limit_2": [
+                {
+                    "ID": 2,
+                    "Label": "r2"
+                },
+                {
+                    "ID": 3,
+                    "Label": "r3"
+                }
+            ],
+            "lazy_header_2_start_4_limit_2": [
+                {
+                    "ID": 2,
+                    "Label": "r2"
+                },
+                {
+                    "ID": 3,
+                    "Label": "r3"
+                }
+            ]
+        },
+        {
+            "id": "fe-import-limit-and-only-columns",
+            "file": "xlsx/fe-import-columns.xlsx",
+            "limit_columns_c": [
+                {
+                    "A_col": 10,
+                    "column_2": 20,
+                    "C_col": 30
+                },
+                {
+                    "A_col": 11,
+                    "column_2": 21,
+                    "C_col": 31
+                }
+            ],
+            "limit_columns_2": [
+                {
+                    "A_col": 10,
+                    "column_2": 20
+                },
+                {
+                    "A_col": 11,
+                    "column_2": 21
+                }
+            ],
+            "only_columns_d_b_a": [
+                {
+                    "D_col": 40,
+                    "column_2": 20,
+                    "A_col": 10
+                },
+                {
+                    "D_col": 41,
+                    "column_2": 21,
+                    "A_col": 11
+                }
+            ],
+            "only_columns_overrides_limit": [
+                {
+                    "E_col": 50,
+                    "A_col": 10
+                },
+                {
+                    "E_col": 51,
+                    "A_col": 11
+                }
+            ],
+            "limit_overrides_only": [
+                {
+                    "A_col": 10,
+                    "column_2": 20
+                },
+                {
+                    "A_col": 11,
+                    "column_2": 21
+                }
+            ],
+            "only_columns_validation_errors": {
+                "empty": true,
+                "duplicate_letter_and_num": true,
+                "zero": true,
+                "invalid_ref": true
+            }
+        },
+        {
+            "id": "fe-import-callback-and-lazy",
+            "file": "xlsx/fe-export-basic.xlsx",
+            "callback_rows": [
+                {
+                    "upper_name": "JOHN"
+                }
+            ],
+            "lazy_callback_rows": [
+                {
+                    "upper_name": "JOHN"
+                }
+            ],
+            "lazy_transpose_rejected": true
+        },
+        {
+            "id": "fe-import-sheets-and-context",
+            "file": "xlsx/fe-export-multi-sheet.xlsx",
+            "sheet_by_index_3": [
+                {
+                    "order_id": 101,
+                    "total": 50
+                }
+            ],
+            "sheet_by_name_orders": [
+                {
+                    "order_id": 101,
+                    "total": 50
+                }
+            ],
+            "import_sheets_positional": [
+                [
+                    {
+                        "id": 1,
+                        "name": "Jane"
+                    }
+                ],
+                [],
+                [
+                    {
+                        "order_id": 101,
+                        "total": 50
+                    }
+                ]
+            ],
+            "import_sheets_named": {
+                "Users": [
+                    {
+                        "id": 1,
+                        "name": "Jane"
+                    }
+                ],
+                "Empty": [],
+                "Orders": [
+                    {
+                        "order_id": 101,
+                        "total": 50
+                    }
+                ]
+            },
+            "import_sheets_with_context": {
+                "Users": [
+                    {
+                        "id": 1,
+                        "name": "Jane",
+                        "_sheet": "Users"
+                    }
+                ],
+                "Empty": [],
+                "Orders": [
+                    {
+                        "order_id": 101,
+                        "total": 50,
+                        "_sheet": "Orders"
+                    }
+                ]
+            }
+        },
+        {
+            "id": "fe-import-transpose",
+            "file": "xlsx/fe-export-basic.xlsx",
+            "rows": {
+                "id": [
+                    1,
+                    2
+                ],
+                "name": [
+                    "Jane",
+                    "John"
+                ],
+                "score": [
+                    98.5,
+                    87
+                ]
+            }
+        },
+        {
+            "id": "fe-import-csv-and-sniffing",
+            "gbk_csv_base64": "TmFtZTtDaXR5CiOy4srUIzsjsbG+qSMK",
+            "gbk_rows": [
+                {
+                    "Name": "测试",
+                    "City": "北京"
+                }
+            ],
+            "sniff_xlsx_file": "xlsx/fe-export-basic.xlsx",
+            "sniff_xlsx_rows": [
+                {
+                    "id": 1,
+                    "name": "Jane",
+                    "score": 98.5
+                },
+                {
+                    "id": 2,
+                    "name": "John",
+                    "score": 87
+                }
+            ],
+            "sniff_csv_raw": "a,b\n1,2\n",
+            "sniff_csv_rows": [
+                {
+                    "a": "1",
+                    "b": "2"
+                }
+            ]
+        }
+    ]
+}

@@ -1,0 +1,1092 @@
+{
+    "schema": 1,
+    "cases": [
+        {
+            "id": "xlsx-cell-types-basic",
+            "file": "xlsx/xlsx-cell-types-basic.xlsx",
+            "sheets": [
+                {
+                    "index": 0,
+                    "name": "Sheet1",
+                    "is_active": true,
+                    "is_visible": true,
+                    "merge_cells": [],
+                    "rows": [
+                        {
+                            "row_num": 1,
+                            "cells": [
+                                {
+                                    "type": "string",
+                                    "value": "string"
+                                },
+                                {
+                                    "type": "string",
+                                    "value": "int"
+                                },
+                                {
+                                    "type": "string",
+                                    "value": "neg_int"
+                                },
+                                {
+                                    "type": "string",
+                                    "value": "float"
+                                },
+                                {
+                                    "type": "string",
+                                    "value": "bool_t"
+                                },
+                                {
+                                    "type": "string",
+                                    "value": "bool_f"
+                                },
+                                {
+                                    "type": "string",
+                                    "value": "empty"
+                                },
+                                {
+                                    "type": "string",
+                                    "value": "formula"
+                                }
+                            ]
+                        },
+                        {
+                            "row_num": 2,
+                            "cells": [
+                                {
+                                    "type": "string",
+                                    "value": "Hello <World> & \"Quotes\" 'Single'\nLine2 — 日本語"
+                                },
+                                {
+                                    "type": "int",
+                                    "value": 42
+                                },
+                                {
+                                    "type": "int",
+                                    "value": -1024
+                                },
+                                {
+                                    "type": "float",
+                                    "value": 3.14159
+                                },
+                                {
+                                    "type": "bool",
+                                    "value": true
+                                },
+                                {
+                                    "type": "bool",
+                                    "value": false
+                                },
+                                {
+                                    "type": "empty",
+                                    "value": null
+                                },
+                                {
+                                    "type": "formula",
+                                    "formula": "=SUM(B2:D2)",
+                                    "computed": null
+                                }
+                            ]
+                        },
+                        {
+                            "row_num": 3,
+                            "cells": [
+                                {
+                                    "type": "formula",
+                                    "formula": "=1+1",
+                                    "computed": null
+                                },
+                                {
+                                    "type": "int",
+                                    "value": 0
+                                },
+                                {
+                                    "type": "float",
+                                    "value": -0.5
+                                },
+                                {
+                                    "type": "empty",
+                                    "value": null
+                                },
+                                {
+                                    "type": "string",
+                                    "value": "_x0000_literal"
+                                },
+                                {
+                                    "type": "empty",
+                                    "value": null
+                                },
+                                {
+                                    "type": "empty",
+                                    "value": null
+                                },
+                                {
+                                    "type": "empty",
+                                    "value": null
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ],
+            "metadata": {
+                "sheets": [
+                    {
+                        "index": 0,
+                        "name": "Sheet1",
+                        "visible": true,
+                        "cols": [],
+                        "merge_cells": [],
+                        "auto_filter": null,
+                        "right_to_left": false,
+                        "show_grid_lines": true,
+                        "freeze_row": null,
+                        "freeze_col": null
+                    }
+                ],
+                "properties": {
+                    "title": "Untitled Spreadsheet",
+                    "creator": "OpenSpout",
+                    "lastModifiedBy": "OpenSpout"
+                },
+                "has_shared_strings": true
+            }
+        },
+        {
+            "id": "xlsx-shared-strings",
+            "file": "xlsx/xlsx-shared-strings.xlsx",
+            "sheets": [
+                {
+                    "index": 0,
+                    "name": "Sheet1",
+                    "is_active": true,
+                    "is_visible": true,
+                    "merge_cells": [],
+                    "rows": [
+                        {
+                            "row_num": 1,
+                            "cells": [
+                                {
+                                    "type": "string",
+                                    "value": "Department"
+                                },
+                                {
+                                    "type": "string",
+                                    "value": "Status"
+                                }
+                            ]
+                        },
+                        {
+                            "row_num": 2,
+                            "cells": [
+                                {
+                                    "type": "string",
+                                    "value": "Engineering"
+                                },
+                                {
+                                    "type": "string",
+                                    "value": "Active"
+                                }
+                            ]
+                        },
+                        {
+                            "row_num": 3,
+                            "cells": [
+                                {
+                                    "type": "string",
+                                    "value": "Engineering"
+                                },
+                                {
+                                    "type": "string",
+                                    "value": "Active"
+                                }
+                            ]
+                        },
+                        {
+                            "row_num": 4,
+                            "cells": [
+                                {
+                                    "type": "string",
+                                    "value": "Design"
+                                },
+                                {
+                                    "type": "string",
+                                    "value": "Pending"
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ],
+            "metadata": {
+                "sheets": [
+                    {
+                        "index": 0,
+                        "name": "Sheet1",
+                        "visible": true,
+                        "cols": [],
+                        "merge_cells": [],
+                        "auto_filter": null,
+                        "right_to_left": false,
+                        "show_grid_lines": true,
+                        "freeze_row": null,
+                        "freeze_col": null
+                    }
+                ],
+                "properties": {
+                    "title": "Untitled Spreadsheet",
+                    "creator": "OpenSpout",
+                    "lastModifiedBy": "OpenSpout"
+                },
+                "has_shared_strings": true
+            }
+        },
+        {
+            "id": "xlsx-dates-1900",
+            "file": "xlsx/xlsx-dates-1900.xlsx",
+            "sheets": [
+                {
+                    "index": 0,
+                    "name": "Sheet1",
+                    "is_active": true,
+                    "is_visible": true,
+                    "merge_cells": [],
+                    "rows": [
+                        {
+                            "row_num": 1,
+                            "cells": [
+                                {
+                                    "type": "string",
+                                    "value": "Label"
+                                },
+                                {
+                                    "type": "string",
+                                    "value": "Value"
+                                }
+                            ]
+                        },
+                        {
+                            "row_num": 2,
+                            "cells": [
+                                {
+                                    "type": "string",
+                                    "value": "date-only"
+                                },
+                                {
+                                    "type": "datetime",
+                                    "value": "2026-03-15T00:00:00"
+                                }
+                            ]
+                        },
+                        {
+                            "row_num": 3,
+                            "cells": [
+                                {
+                                    "type": "string",
+                                    "value": "date-time"
+                                },
+                                {
+                                    "type": "datetime",
+                                    "value": "2026-03-15T14:30:45"
+                                }
+                            ]
+                        },
+                        {
+                            "row_num": 4,
+                            "cells": [
+                                {
+                                    "type": "string",
+                                    "value": "pre-leap-1900"
+                                },
+                                {
+                                    "type": "datetime",
+                                    "value": "1900-02-27T00:00:00"
+                                }
+                            ]
+                        },
+                        {
+                            "row_num": 5,
+                            "cells": [
+                                {
+                                    "type": "string",
+                                    "value": "post-leap-1900"
+                                },
+                                {
+                                    "type": "datetime",
+                                    "value": "1900-03-01T00:00:00"
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ],
+            "sheets_formatted": [
+                {
+                    "index": 0,
+                    "name": "Sheet1",
+                    "is_active": true,
+                    "is_visible": true,
+                    "merge_cells": [],
+                    "rows": [
+                        {
+                            "row_num": 1,
+                            "cells": [
+                                {
+                                    "type": "string",
+                                    "value": "Label"
+                                },
+                                {
+                                    "type": "string",
+                                    "value": "Value"
+                                }
+                            ]
+                        },
+                        {
+                            "row_num": 2,
+                            "cells": [
+                                {
+                                    "type": "string",
+                                    "value": "date-only"
+                                },
+                                {
+                                    "type": "string",
+                                    "value": "2026-03-15"
+                                }
+                            ]
+                        },
+                        {
+                            "row_num": 3,
+                            "cells": [
+                                {
+                                    "type": "string",
+                                    "value": "date-time"
+                                },
+                                {
+                                    "type": "string",
+                                    "value": "2026-03-15 14:30:45"
+                                }
+                            ]
+                        },
+                        {
+                            "row_num": 4,
+                            "cells": [
+                                {
+                                    "type": "string",
+                                    "value": "pre-leap-1900"
+                                },
+                                {
+                                    "type": "string",
+                                    "value": "1900-02-27"
+                                }
+                            ]
+                        },
+                        {
+                            "row_num": 5,
+                            "cells": [
+                                {
+                                    "type": "string",
+                                    "value": "post-leap-1900"
+                                },
+                                {
+                                    "type": "string",
+                                    "value": "1900-03-01"
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ],
+            "metadata": {
+                "sheets": [
+                    {
+                        "index": 0,
+                        "name": "Sheet1",
+                        "visible": true,
+                        "cols": [],
+                        "merge_cells": [],
+                        "auto_filter": null,
+                        "right_to_left": false,
+                        "show_grid_lines": true,
+                        "freeze_row": null,
+                        "freeze_col": null
+                    }
+                ],
+                "properties": {
+                    "title": "Untitled Spreadsheet",
+                    "creator": "OpenSpout",
+                    "lastModifiedBy": "OpenSpout"
+                },
+                "has_shared_strings": true
+            }
+        },
+        {
+            "id": "xlsx-dates-1904",
+            "file": "xlsx/xlsx-dates-1904.xlsx",
+            "sheets": [
+                {
+                    "index": 0,
+                    "name": "Dates1904",
+                    "is_active": true,
+                    "is_visible": true,
+                    "merge_cells": [],
+                    "rows": [
+                        {
+                            "row_num": 1,
+                            "cells": [
+                                {
+                                    "type": "string",
+                                    "value": "Label"
+                                },
+                                {
+                                    "type": "string",
+                                    "value": "Date"
+                                }
+                            ]
+                        },
+                        {
+                            "row_num": 2,
+                            "cells": [
+                                {
+                                    "type": "string",
+                                    "value": "epoch-plus-one"
+                                },
+                                {
+                                    "type": "datetime",
+                                    "value": "1904-01-02T00:00:00"
+                                }
+                            ]
+                        },
+                        {
+                            "row_num": 3,
+                            "cells": [
+                                {
+                                    "type": "string",
+                                    "value": "modern-date"
+                                },
+                                {
+                                    "type": "datetime",
+                                    "value": "2026-03-15T00:00:00"
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ],
+            "metadata": {
+                "sheets": [
+                    {
+                        "index": 0,
+                        "name": "Dates1904",
+                        "visible": true,
+                        "cols": [],
+                        "merge_cells": [],
+                        "auto_filter": null,
+                        "right_to_left": false,
+                        "show_grid_lines": true,
+                        "freeze_row": null,
+                        "freeze_col": null
+                    }
+                ],
+                "properties": [],
+                "has_shared_strings": false
+            }
+        },
+        {
+            "id": "xlsx-date-intervals",
+            "file": "xlsx/xlsx-date-intervals.xlsx",
+            "sheets": [
+                {
+                    "index": 0,
+                    "name": "Sheet1",
+                    "is_active": true,
+                    "is_visible": true,
+                    "merge_cells": [],
+                    "rows": [
+                        {
+                            "row_num": 1,
+                            "cells": [
+                                {
+                                    "type": "string",
+                                    "value": "Task"
+                                },
+                                {
+                                    "type": "string",
+                                    "value": "Duration"
+                                }
+                            ]
+                        },
+                        {
+                            "row_num": 2,
+                            "cells": [
+                                {
+                                    "type": "string",
+                                    "value": "Short"
+                                },
+                                {
+                                    "type": "dateinterval",
+                                    "value": "P0Y0M0DT2H30M15S"
+                                }
+                            ]
+                        },
+                        {
+                            "row_num": 3,
+                            "cells": [
+                                {
+                                    "type": "string",
+                                    "value": "Long"
+                                },
+                                {
+                                    "type": "dateinterval",
+                                    "value": "P0Y0M0DT28H0M0S"
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ],
+            "metadata": {
+                "sheets": [
+                    {
+                        "index": 0,
+                        "name": "Sheet1",
+                        "visible": true,
+                        "cols": [],
+                        "merge_cells": [],
+                        "auto_filter": null,
+                        "right_to_left": false,
+                        "show_grid_lines": true,
+                        "freeze_row": null,
+                        "freeze_col": null
+                    }
+                ],
+                "properties": {
+                    "title": "Untitled Spreadsheet",
+                    "creator": "OpenSpout",
+                    "lastModifiedBy": "OpenSpout"
+                },
+                "has_shared_strings": true
+            }
+        },
+        {
+            "id": "xlsx-styles-full",
+            "file": "xlsx/xlsx-styles-full.xlsx",
+            "color_helpers": {
+                "rgb_1e40af": "1E40AF",
+                "argb_yellow": "FFFFFF00"
+            },
+            "sheets": [
+                {
+                    "index": 0,
+                    "name": "Sheet1",
+                    "is_active": true,
+                    "is_visible": true,
+                    "merge_cells": [],
+                    "rows": [
+                        {
+                            "row_num": 1,
+                            "cells": [
+                                {
+                                    "type": "string",
+                                    "value": "Item"
+                                },
+                                {
+                                    "type": "string",
+                                    "value": "Amount"
+                                }
+                            ]
+                        },
+                        {
+                            "row_num": 2,
+                            "cells": [
+                                {
+                                    "type": "string",
+                                    "value": "Widget"
+                                },
+                                {
+                                    "type": "float",
+                                    "value": 1234.5
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ],
+            "metadata": {
+                "sheets": [
+                    {
+                        "index": 0,
+                        "name": "Sheet1",
+                        "visible": true,
+                        "cols": [],
+                        "merge_cells": [],
+                        "auto_filter": null,
+                        "right_to_left": false,
+                        "show_grid_lines": true,
+                        "freeze_row": null,
+                        "freeze_col": null
+                    }
+                ],
+                "properties": {
+                    "title": "Untitled Spreadsheet",
+                    "creator": "OpenSpout",
+                    "lastModifiedBy": "OpenSpout"
+                },
+                "has_shared_strings": true
+            }
+        },
+        {
+            "id": "xlsx-multi-sheet",
+            "file": "xlsx/xlsx-multi-sheet.xlsx",
+            "invalid_sheet_names": [
+                {
+                    "name": "",
+                    "rejected": true
+                },
+                {
+                    "name": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+                    "rejected": true
+                },
+                {
+                    "name": "Bad\\Name",
+                    "rejected": true
+                },
+                {
+                    "name": "Bad/Name",
+                    "rejected": true
+                },
+                {
+                    "name": "Bad?Name",
+                    "rejected": true
+                },
+                {
+                    "name": "Bad*Name",
+                    "rejected": true
+                },
+                {
+                    "name": "Bad:Name",
+                    "rejected": true
+                },
+                {
+                    "name": "Bad[Name",
+                    "rejected": true
+                },
+                {
+                    "name": "Bad]Name",
+                    "rejected": true
+                },
+                {
+                    "name": "'LeadingQuote",
+                    "rejected": true
+                },
+                {
+                    "name": "TrailingQuote'",
+                    "rejected": true
+                },
+                {
+                    "name": "History",
+                    "rejected": true
+                },
+                {
+                    "name": "Summary",
+                    "rejected": true
+                }
+            ],
+            "sheets": [
+                {
+                    "index": 0,
+                    "name": "Summary",
+                    "is_active": true,
+                    "is_visible": true,
+                    "merge_cells": [],
+                    "rows": [
+                        {
+                            "row_num": 1,
+                            "cells": [
+                                {
+                                    "type": "string",
+                                    "value": "Key"
+                                },
+                                {
+                                    "type": "string",
+                                    "value": "Val"
+                                }
+                            ]
+                        },
+                        {
+                            "row_num": 2,
+                            "cells": [
+                                {
+                                    "type": "string",
+                                    "value": "total"
+                                },
+                                {
+                                    "type": "int",
+                                    "value": 2
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "index": 1,
+                    "name": "HiddenData",
+                    "is_active": false,
+                    "is_visible": false,
+                    "merge_cells": [],
+                    "rows": [
+                        {
+                            "row_num": 1,
+                            "cells": [
+                                {
+                                    "type": "string",
+                                    "value": "Secret"
+                                },
+                                {
+                                    "type": "string",
+                                    "value": "1"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "index": 2,
+                    "name": "Orders",
+                    "is_active": false,
+                    "is_visible": true,
+                    "merge_cells": [],
+                    "rows": [
+                        {
+                            "row_num": 1,
+                            "cells": [
+                                {
+                                    "type": "string",
+                                    "value": "Order"
+                                },
+                                {
+                                    "type": "string",
+                                    "value": "Amount"
+                                }
+                            ]
+                        },
+                        {
+                            "row_num": 2,
+                            "cells": [
+                                {
+                                    "type": "string",
+                                    "value": "ORD-1"
+                                },
+                                {
+                                    "type": "int",
+                                    "value": 99
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ],
+            "metadata": {
+                "sheets": [
+                    {
+                        "index": 0,
+                        "name": "Summary",
+                        "visible": true,
+                        "cols": [],
+                        "merge_cells": [],
+                        "auto_filter": null,
+                        "right_to_left": false,
+                        "show_grid_lines": true,
+                        "freeze_row": null,
+                        "freeze_col": null
+                    },
+                    {
+                        "index": 1,
+                        "name": "HiddenData",
+                        "visible": false,
+                        "cols": [],
+                        "merge_cells": [],
+                        "auto_filter": null,
+                        "right_to_left": false,
+                        "show_grid_lines": true,
+                        "freeze_row": null,
+                        "freeze_col": null
+                    },
+                    {
+                        "index": 2,
+                        "name": "Orders",
+                        "visible": true,
+                        "cols": [],
+                        "merge_cells": [],
+                        "auto_filter": null,
+                        "right_to_left": false,
+                        "show_grid_lines": true,
+                        "freeze_row": null,
+                        "freeze_col": null
+                    }
+                ],
+                "properties": {
+                    "title": "Untitled Spreadsheet",
+                    "creator": "OpenSpout",
+                    "lastModifiedBy": "OpenSpout"
+                },
+                "has_shared_strings": true
+            }
+        },
+        {
+            "id": "xlsx-layout-and-metadata",
+            "file": "xlsx/xlsx-layout-and-metadata.xlsx",
+            "sheets_with_merges": [
+                {
+                    "index": 0,
+                    "name": "Layout",
+                    "is_active": true,
+                    "is_visible": true,
+                    "merge_cells": [
+                        "A1:C1"
+                    ],
+                    "rows": [
+                        {
+                            "row_num": 1,
+                            "cells": [
+                                {
+                                    "type": "string",
+                                    "value": "Merged Banner"
+                                },
+                                {
+                                    "type": "empty",
+                                    "value": null
+                                },
+                                {
+                                    "type": "empty",
+                                    "value": null
+                                }
+                            ]
+                        },
+                        {
+                            "row_num": 2,
+                            "cells": [
+                                {
+                                    "type": "string",
+                                    "value": "ColA"
+                                },
+                                {
+                                    "type": "string",
+                                    "value": "ColB"
+                                },
+                                {
+                                    "type": "string",
+                                    "value": "ColC"
+                                }
+                            ]
+                        },
+                        {
+                            "row_num": 3,
+                            "cells": [
+                                {
+                                    "type": "string",
+                                    "value": "v1"
+                                },
+                                {
+                                    "type": "int",
+                                    "value": 10
+                                },
+                                {
+                                    "type": "int",
+                                    "value": 20
+                                }
+                            ]
+                        },
+                        {
+                            "row_num": 4,
+                            "cells": [
+                                {
+                                    "type": "string",
+                                    "value": "v2"
+                                },
+                                {
+                                    "type": "int",
+                                    "value": 30
+                                },
+                                {
+                                    "type": "int",
+                                    "value": 40
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ],
+            "metadata": {
+                "sheets": [
+                    {
+                        "index": 0,
+                        "name": "Layout",
+                        "visible": true,
+                        "cols": [
+                            {
+                                "min": 1,
+                                "max": 1,
+                                "width": 25.5
+                            },
+                            {
+                                "min": 2,
+                                "max": 3,
+                                "width": 15
+                            },
+                            {
+                                "min": 4,
+                                "max": 4,
+                                "hidden": true
+                            },
+                            {
+                                "min": 5,
+                                "max": 5,
+                                "collapsed": true,
+                                "outline_level": 1
+                            }
+                        ],
+                        "merge_cells": [
+                            "A1:C1"
+                        ],
+                        "auto_filter": "A2:C4",
+                        "right_to_left": true,
+                        "show_grid_lines": false,
+                        "freeze_row": 1,
+                        "freeze_col": 1
+                    }
+                ],
+                "properties": {
+                    "title": "Quarterly Report",
+                    "subject": "Finance",
+                    "creator": "Bowerbird SI",
+                    "keywords": "excel,report",
+                    "description": "Synthetic conformance workbook",
+                    "category": "Reports",
+                    "lastModifiedBy": "OpenSpout"
+                },
+                "has_shared_strings": true
+            }
+        },
+        {
+            "id": "xlsx-sparse-empty-rows",
+            "file": "xlsx/xlsx-sparse-empty-rows.xlsx",
+            "sheets_skip_empty": [
+                {
+                    "index": 0,
+                    "name": "Sparse",
+                    "is_active": true,
+                    "is_visible": true,
+                    "merge_cells": [],
+                    "rows": [
+                        {
+                            "row_num": 1,
+                            "cells": [
+                                {
+                                    "type": "string",
+                                    "value": "First"
+                                }
+                            ]
+                        },
+                        {
+                            "row_num": 2,
+                            "cells": [
+                                {
+                                    "type": "string",
+                                    "value": "Fourth"
+                                },
+                                {
+                                    "type": "empty",
+                                    "value": null
+                                },
+                                {
+                                    "type": "int",
+                                    "value": 99
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ],
+            "sheets_preserve_empty": [
+                {
+                    "index": 0,
+                    "name": "Sparse",
+                    "is_active": true,
+                    "is_visible": true,
+                    "merge_cells": [],
+                    "rows": [
+                        {
+                            "row_num": 1,
+                            "cells": [
+                                {
+                                    "type": "string",
+                                    "value": "First"
+                                }
+                            ]
+                        },
+                        {
+                            "row_num": 2,
+                            "cells": []
+                        },
+                        {
+                            "row_num": 3,
+                            "cells": []
+                        },
+                        {
+                            "row_num": 4,
+                            "cells": [
+                                {
+                                    "type": "string",
+                                    "value": "Fourth"
+                                },
+                                {
+                                    "type": "empty",
+                                    "value": null
+                                },
+                                {
+                                    "type": "int",
+                                    "value": 99
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "id": "xlsx-phonetic-error-isodate",
+            "file": "xlsx/xlsx-phonetic-error-isodate.xlsx",
+            "sheets": [
+                {
+                    "index": 0,
+                    "name": "Phonetic",
+                    "is_active": true,
+                    "is_visible": true,
+                    "merge_cells": [],
+                    "rows": [
+                        {
+                            "row_num": 1,
+                            "cells": [
+                                {
+                                    "type": "string",
+                                    "value": "東京"
+                                },
+                                {
+                                    "type": "string",
+                                    "value": "大阪"
+                                },
+                                {
+                                    "type": "error",
+                                    "value": "#DIV/0!"
+                                },
+                                {
+                                    "type": "datetime",
+                                    "value": "2026-06-15T09:15:00"
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ]
+        }
+    ]
+}

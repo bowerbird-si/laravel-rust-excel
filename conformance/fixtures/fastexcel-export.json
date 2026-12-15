@@ -1,0 +1,825 @@
+{
+    "schema": 1,
+    "cases": [
+        {
+            "id": "fe-export-basic-xlsx",
+            "input": [
+                {
+                    "id": 1,
+                    "name": "Jane",
+                    "score": 98.5
+                },
+                {
+                    "id": 2,
+                    "name": "John",
+                    "score": 87
+                }
+            ],
+            "file": "xlsx/fe-export-basic.xlsx",
+            "sheets": [
+                {
+                    "index": 0,
+                    "name": "Sheet1",
+                    "rows": [
+                        {
+                            "row_num": 1,
+                            "cells": [
+                                {
+                                    "type": "string",
+                                    "value": "id"
+                                },
+                                {
+                                    "type": "string",
+                                    "value": "name"
+                                },
+                                {
+                                    "type": "string",
+                                    "value": "score"
+                                }
+                            ]
+                        },
+                        {
+                            "row_num": 2,
+                            "cells": [
+                                {
+                                    "type": "int",
+                                    "value": 1
+                                },
+                                {
+                                    "type": "string",
+                                    "value": "Jane"
+                                },
+                                {
+                                    "type": "float",
+                                    "value": 98.5
+                                }
+                            ]
+                        },
+                        {
+                            "row_num": 3,
+                            "cells": [
+                                {
+                                    "type": "int",
+                                    "value": 2
+                                },
+                                {
+                                    "type": "string",
+                                    "value": "John"
+                                },
+                                {
+                                    "type": "int",
+                                    "value": 87
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "id": "fe-export-basic-csv",
+            "input": [
+                {
+                    "id": 1,
+                    "name": "Jane",
+                    "score": 98.5
+                },
+                {
+                    "id": 2,
+                    "name": "John",
+                    "score": 87
+                }
+            ],
+            "csv_base64": "77u/aWQsbmFtZSxzY29yZQoxLEphbmUsOTguNQoyLEpvaG4sODcK"
+        },
+        {
+            "id": "fe-export-configure-csv",
+            "csv_base64": "bmFtZTtub3RlCiNBO0IjOyNIaSAjI3RoZXJlIyMjCg=="
+        },
+        {
+            "id": "fe-export-callback-and-skip",
+            "file": "xlsx/fe-export-callback-skip.xlsx",
+            "sheets": [
+                {
+                    "index": 0,
+                    "name": "Sheet1",
+                    "rows": [
+                        {
+                            "row_num": 1,
+                            "cells": [
+                                {
+                                    "type": "string",
+                                    "value": "ID"
+                                },
+                                {
+                                    "type": "string",
+                                    "value": "UPPER"
+                                }
+                            ]
+                        },
+                        {
+                            "row_num": 2,
+                            "cells": [
+                                {
+                                    "type": "int",
+                                    "value": 1
+                                },
+                                {
+                                    "type": "string",
+                                    "value": "ALICE"
+                                }
+                            ]
+                        },
+                        {
+                            "row_num": 3,
+                            "cells": [
+                                {
+                                    "type": "int",
+                                    "value": 3
+                                },
+                                {
+                                    "type": "string",
+                                    "value": "CAROL"
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "id": "fe-export-generator-and-limit",
+            "file": "xlsx/fe-export-generator-limit.xlsx",
+            "sheets": [
+                {
+                    "index": 0,
+                    "name": "Sheet1",
+                    "rows": [
+                        {
+                            "row_num": 1,
+                            "cells": [
+                                {
+                                    "type": "string",
+                                    "value": "k"
+                                },
+                                {
+                                    "type": "string",
+                                    "value": "v"
+                                }
+                            ]
+                        },
+                        {
+                            "row_num": 2,
+                            "cells": [
+                                {
+                                    "type": "string",
+                                    "value": "a"
+                                },
+                                {
+                                    "type": "int",
+                                    "value": 10
+                                }
+                            ]
+                        },
+                        {
+                            "row_num": 3,
+                            "cells": [
+                                {
+                                    "type": "string",
+                                    "value": "b"
+                                },
+                                {
+                                    "type": "int",
+                                    "value": 20
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "id": "fe-export-without-headers",
+            "file": "xlsx/fe-export-without-headers.xlsx",
+            "sheets": [
+                {
+                    "index": 0,
+                    "name": "Sheet1",
+                    "rows": [
+                        {
+                            "row_num": 1,
+                            "cells": [
+                                {
+                                    "type": "int",
+                                    "value": 1
+                                },
+                                {
+                                    "type": "string",
+                                    "value": "Jane"
+                                },
+                                {
+                                    "type": "float",
+                                    "value": 98.5
+                                }
+                            ]
+                        },
+                        {
+                            "row_num": 2,
+                            "cells": [
+                                {
+                                    "type": "int",
+                                    "value": 2
+                                },
+                                {
+                                    "type": "string",
+                                    "value": "John"
+                                },
+                                {
+                                    "type": "int",
+                                    "value": 87
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "id": "fe-export-multi-sheet",
+            "file": "xlsx/fe-export-multi-sheet.xlsx",
+            "multi_sheet_csv_rejected": true,
+            "sheets": [
+                {
+                    "index": 0,
+                    "name": "Users",
+                    "rows": [
+                        {
+                            "row_num": 1,
+                            "cells": [
+                                {
+                                    "type": "string",
+                                    "value": "id"
+                                },
+                                {
+                                    "type": "string",
+                                    "value": "name"
+                                }
+                            ]
+                        },
+                        {
+                            "row_num": 2,
+                            "cells": [
+                                {
+                                    "type": "int",
+                                    "value": 1
+                                },
+                                {
+                                    "type": "string",
+                                    "value": "Jane"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "index": 1,
+                    "name": "Empty",
+                    "rows": [
+                        {
+                            "row_num": 1,
+                            "cells": [
+                                {
+                                    "type": "string",
+                                    "value": " "
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "index": 2,
+                    "name": "Orders",
+                    "rows": [
+                        {
+                            "row_num": 1,
+                            "cells": [
+                                {
+                                    "type": "string",
+                                    "value": "order_id"
+                                },
+                                {
+                                    "type": "string",
+                                    "value": "total"
+                                }
+                            ]
+                        },
+                        {
+                            "row_num": 2,
+                            "cells": [
+                                {
+                                    "type": "int",
+                                    "value": 101
+                                },
+                                {
+                                    "type": "int",
+                                    "value": 50
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ],
+            "metadata": {
+                "sheets": [
+                    {
+                        "index": 0,
+                        "name": "Users",
+                        "visible": true,
+                        "cols": [],
+                        "merge_cells": [],
+                        "auto_filter": null,
+                        "right_to_left": false,
+                        "show_grid_lines": true,
+                        "freeze_row": null,
+                        "freeze_col": null
+                    },
+                    {
+                        "index": 1,
+                        "name": "Empty",
+                        "visible": true,
+                        "cols": [],
+                        "merge_cells": [],
+                        "auto_filter": null,
+                        "right_to_left": false,
+                        "show_grid_lines": true,
+                        "freeze_row": null,
+                        "freeze_col": null
+                    },
+                    {
+                        "index": 2,
+                        "name": "Orders",
+                        "visible": true,
+                        "cols": [],
+                        "merge_cells": [],
+                        "auto_filter": null,
+                        "right_to_left": false,
+                        "show_grid_lines": true,
+                        "freeze_row": null,
+                        "freeze_col": null
+                    }
+                ],
+                "properties": {
+                    "title": "Untitled Spreadsheet",
+                    "creator": "OpenSpout",
+                    "lastModifiedBy": "OpenSpout"
+                },
+                "has_shared_strings": true
+            }
+        },
+        {
+            "id": "fe-export-transpose",
+            "input": [
+                {
+                    "col1": "a1",
+                    "col2": "b1"
+                },
+                {
+                    "col1": "a2",
+                    "col2": "b2"
+                }
+            ],
+            "file": "xlsx/fe-export-transpose.xlsx",
+            "sheets": [
+                {
+                    "index": 0,
+                    "name": "Sheet1",
+                    "rows": [
+                        {
+                            "row_num": 1,
+                            "cells": [
+                                {
+                                    "type": "int",
+                                    "value": 0
+                                },
+                                {
+                                    "type": "int",
+                                    "value": 1
+                                }
+                            ]
+                        },
+                        {
+                            "row_num": 2,
+                            "cells": [
+                                {
+                                    "type": "string",
+                                    "value": "a1"
+                                },
+                                {
+                                    "type": "string",
+                                    "value": "a2"
+                                }
+                            ]
+                        },
+                        {
+                            "row_num": 3,
+                            "cells": [
+                                {
+                                    "type": "string",
+                                    "value": "b1"
+                                },
+                                {
+                                    "type": "string",
+                                    "value": "b2"
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "id": "fe-export-hide-columns",
+            "default_prefix_sheets": [
+                {
+                    "index": 0,
+                    "name": "Sheet1",
+                    "rows": [
+                        {
+                            "row_num": 1,
+                            "cells": [
+                                {
+                                    "type": "string",
+                                    "value": "Name"
+                                },
+                                {
+                                    "type": "string",
+                                    "value": "City"
+                                },
+                                {
+                                    "type": "string",
+                                    "value": "tmp_flag"
+                                }
+                            ]
+                        },
+                        {
+                            "row_num": 2,
+                            "cells": [
+                                {
+                                    "type": "string",
+                                    "value": "Jane"
+                                },
+                                {
+                                    "type": "string",
+                                    "value": "Ghent"
+                                },
+                                {
+                                    "type": "int",
+                                    "value": 1
+                                }
+                            ]
+                        },
+                        {
+                            "row_num": 3,
+                            "cells": [
+                                {
+                                    "type": "string",
+                                    "value": "John"
+                                },
+                                {
+                                    "type": "string",
+                                    "value": "Antwerp"
+                                },
+                                {
+                                    "type": "int",
+                                    "value": 0
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ],
+            "custom_prefix_sheets": [
+                {
+                    "index": 0,
+                    "name": "Sheet1",
+                    "rows": [
+                        {
+                            "row_num": 1,
+                            "cells": [
+                                {
+                                    "type": "string",
+                                    "value": "Name"
+                                },
+                                {
+                                    "type": "string",
+                                    "value": "_role"
+                                },
+                                {
+                                    "type": "string",
+                                    "value": "City"
+                                }
+                            ]
+                        },
+                        {
+                            "row_num": 2,
+                            "cells": [
+                                {
+                                    "type": "string",
+                                    "value": "Jane"
+                                },
+                                {
+                                    "type": "string",
+                                    "value": "admin"
+                                },
+                                {
+                                    "type": "string",
+                                    "value": "Ghent"
+                                }
+                            ]
+                        },
+                        {
+                            "row_num": 3,
+                            "cells": [
+                                {
+                                    "type": "string",
+                                    "value": "John"
+                                },
+                                {
+                                    "type": "string",
+                                    "value": "user"
+                                },
+                                {
+                                    "type": "string",
+                                    "value": "Antwerp"
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "id": "fe-export-string-values-and-column-format",
+            "input": [
+                {
+                    "id": "0042",
+                    "code": 12345,
+                    "price": "19.95",
+                    "tag": "abc"
+                }
+            ],
+            "file": "xlsx/fe-export-string-and-column-format.xlsx",
+            "sheets": [
+                {
+                    "index": 0,
+                    "name": "Sheet1",
+                    "rows": [
+                        {
+                            "row_num": 1,
+                            "cells": [
+                                {
+                                    "type": "string",
+                                    "value": "id"
+                                },
+                                {
+                                    "type": "string",
+                                    "value": "code"
+                                },
+                                {
+                                    "type": "string",
+                                    "value": "price"
+                                },
+                                {
+                                    "type": "string",
+                                    "value": "tag"
+                                }
+                            ]
+                        },
+                        {
+                            "row_num": 2,
+                            "cells": [
+                                {
+                                    "type": "int",
+                                    "value": 42
+                                },
+                                {
+                                    "type": "string",
+                                    "value": "12345"
+                                },
+                                {
+                                    "type": "float",
+                                    "value": 19.95
+                                },
+                                {
+                                    "type": "string",
+                                    "value": "abc"
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "id": "fe-export-escape-formulas",
+            "raw_file": "xlsx/fe-export-formulas-raw.xlsx",
+            "escaped_file": "xlsx/fe-export-formulas-escaped.xlsx",
+            "raw_sheets": [
+                {
+                    "index": 0,
+                    "name": "Sheet1",
+                    "rows": [
+                        {
+                            "row_num": 1,
+                            "cells": [
+                                {
+                                    "type": "string",
+                                    "value": "label"
+                                },
+                                {
+                                    "type": "string",
+                                    "value": "expr"
+                                }
+                            ]
+                        },
+                        {
+                            "row_num": 2,
+                            "cells": [
+                                {
+                                    "type": "string",
+                                    "value": "safe"
+                                },
+                                {
+                                    "type": "formula",
+                                    "formula": "=SUM(A1:A2)",
+                                    "computed": 0
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ],
+            "escaped_sheets": [
+                {
+                    "index": 0,
+                    "name": "Sheet1",
+                    "rows": [
+                        {
+                            "row_num": 1,
+                            "cells": [
+                                {
+                                    "type": "string",
+                                    "value": "label"
+                                },
+                                {
+                                    "type": "string",
+                                    "value": "expr"
+                                }
+                            ]
+                        },
+                        {
+                            "row_num": 2,
+                            "cells": [
+                                {
+                                    "type": "string",
+                                    "value": "safe"
+                                },
+                                {
+                                    "type": "formula",
+                                    "formula": "=SUM(A1:A2)",
+                                    "computed": null
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "id": "fe-export-styles-rtl-options",
+            "file": "xlsx/fe-export-styles-rtl-options.xlsx",
+            "sheets": [
+                {
+                    "index": 0,
+                    "name": "Sheet1",
+                    "rows": [
+                        {
+                            "row_num": 1,
+                            "cells": [
+                                {
+                                    "type": "string",
+                                    "value": "name"
+                                },
+                                {
+                                    "type": "string",
+                                    "value": "note"
+                                }
+                            ]
+                        },
+                        {
+                            "row_num": 2,
+                            "cells": [
+                                {
+                                    "type": "string",
+                                    "value": "Jane"
+                                },
+                                {
+                                    "type": "string",
+                                    "value": "paid"
+                                }
+                            ]
+                        },
+                        {
+                            "row_num": 3,
+                            "cells": [
+                                {
+                                    "type": "string",
+                                    "value": "John"
+                                },
+                                {
+                                    "type": "string",
+                                    "value": "pending"
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ],
+            "metadata": {
+                "sheets": [
+                    {
+                        "index": 0,
+                        "name": "Sheet1",
+                        "visible": true,
+                        "cols": [
+                            {
+                                "min": 1,
+                                "max": 1,
+                                "width": 32
+                            }
+                        ],
+                        "merge_cells": [],
+                        "auto_filter": null,
+                        "right_to_left": true,
+                        "show_grid_lines": true,
+                        "freeze_row": null,
+                        "freeze_col": null
+                    }
+                ],
+                "properties": {
+                    "title": "Untitled Spreadsheet",
+                    "creator": "OpenSpout",
+                    "lastModifiedBy": "OpenSpout"
+                },
+                "has_shared_strings": true
+            }
+        },
+        {
+            "id": "fe-export-auto-size-columns",
+            "file": "xlsx/fe-export-autosize.xlsx",
+            "metadata": {
+                "sheets": [
+                    {
+                        "index": 0,
+                        "name": "Sheet1",
+                        "visible": true,
+                        "cols": [
+                            {
+                                "min": 1,
+                                "max": 1,
+                                "width": 10
+                            },
+                            {
+                                "min": 2,
+                                "max": 2,
+                                "width": 30
+                            },
+                            {
+                                "min": 3,
+                                "max": 3,
+                                "width": 10.82
+                            },
+                            {
+                                "min": 4,
+                                "max": 4,
+                                "width": 10
+                            }
+                        ],
+                        "merge_cells": [],
+                        "auto_filter": null,
+                        "right_to_left": false,
+                        "show_grid_lines": true,
+                        "freeze_row": null,
+                        "freeze_col": null
+                    }
+                ],
+                "properties": {
+                    "title": "Untitled Spreadsheet",
+                    "creator": "OpenSpout",
+                    "lastModifiedBy": "OpenSpout"
+                },
+                "has_shared_strings": true
+            }
+        }
+    ]
+}

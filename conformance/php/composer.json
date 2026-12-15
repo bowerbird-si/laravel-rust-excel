@@ -1,13 +1,20 @@
 {
     "name": "bowerbird-si/laravel-rust-excel-conformance",
-    "description": "The PHP oracle for laravel-rust-excel's conformance fixtures.",
+    "description": "Pinned PHP oracle for rap2hpoutre/fast-excel conformance fixtures.",
     "type": "project",
     "license": "MIT",
     "require": {
-        "php": "^8.4",
-        "rap2hpoutre/fast-excel": "v5.18.0"
+        "php": "^8.2",
+        "ext-zip": "*",
+        "ext-xmlreader": "*",
+        "ext-xmlwriter": "*",
+        "ext-mbstring": "*",
+        "rap2hpoutre/fast-excel": "5.18.0",
+        "illuminate/support": "^13.0",
+        "symfony/http-foundation": "^7.0 || ^8.0"
     },
     "config": {
-        "sort-packages": true
+        "sort-packages": true,
+        "allow-plugins": {}
     }
 }

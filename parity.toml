@@ -5,37 +5,551 @@ schema = 1
 [upstream]
 package = "rap2hpoutre/fast-excel"
 version = "5.18.0"
-commit = "ee6122dc144b63e5e4fd81e9af407f8bb6c7c579"     # the full commit SHA of that release
+commit = "ee6122dc144b63e5e4fd81e9af407f8bb6c7c579"
 license = "MIT"
 url = "https://github.com/rap2hpoutre/fast-excel"
 
 [environment]
 # The normative PHP environment, pinned by digest. Fixtures generated elsewhere are not committed.
-image = "dunglas/frankenphp:1.13.1-php8.4-bookworm@sha256:433c1d21d37e256069cd65fbb475cc0d2f75240e49a20584712bbe155b033814"
-php = "8.4"
+image = "dunglas/frankenphp:1.13.1-php8.5-bookworm@sha256:0e36938ef0ec00d872c1cbadecf3fdcea15e445b9d86e0f2fc8ab07ed17686de"
+php = "8.5"
 
 [environment.packages]
+"illuminate/support" = "v13.46.0"
+"openspout/openspout" = "v5.16.0"
+"openspout/openspout (fast-excel dep)" = "v4.33.0"
 "rap2hpoutre/fast-excel" = "v5.18.0"
+"symfony/http-foundation" = "v8.2.1"
 
 [regenerate]
-setup = "install-php-extensions @composer >/dev/null"
+setup = "install-php-extensions zip @composer >/dev/null"
 command = "conformance/generate.sh"
 outputs = ["conformance/fixtures"]
 
 [fixtures]
-count = 0
+count = 36
 source = "self"
 
 [parity]
 level = "partial"
 verified = 2026-12-15
 
-# One row per upstream ability, all `planned` at first. Mark at least one row core = true.
-# A covered ability names specific tests or cases, for example:
-# tests = ["tests/limit.rs::multibyte_ellipsis", "conformance/cases/str.json#limit-multibyte"]
-# See the php-parity skill.
+# ---------------------------------------------------------------------------
+# FastExcel wrapper: construction, collections, service provider
+# ---------------------------------------------------------------------------
+
 [[ability]]
-id = "example"
-upstream = "Replace with the first ability of rap2hpoutre/fast-excel"
+id = "fastexcel.construct_and_data"
+upstream = "new FastExcel($data) and FastExcel::data($data)"
+status = "covered"
+core = true
+tests = [
+  "crates/laravel-rust-excel-core/tests/conformance.rs::fastexcel_export_xlsx",
+  "conformance/fixtures/fastexcel-export.json#fe-export-basic-xlsx",
+]
+
+[[ability]]
+id = "fastexcel.sheet_collection"
+upstream = "SheetCollection for positional or named multi-sheet workbooks"
+status = "covered"
+core = true
+tests = [
+  "crates/laravel-rust-excel-core/tests/conformance.rs::fastexcel_export_multi_sheet",
+  "conformance/fixtures/fastexcel-export.json#fe-export-multi-sheet",
+]
+
+[[ability]]
+id = "fastexcel.service_provider"
+upstream = "FastExcelServiceProvider registers 'fastexcel' binding in the Laravel container"
 status = "planned"
 core = true
+
+[[ability]]
+id = "fastexcel.helper"
+upstream = "fastexcel($data = null) global helper function"
+status = "planned"
+core = false
+
+[[ability]]
+id = "fastexcel.facade"
+upstream = "Rap2hpoutre\\FastExcel\\Facades\\FastExcel static facade"
+status = "diverged"
+core = false
+reason = "Laravel for Rust exposes typed FastExcel constructors and ExcelServiceProvider instead of PHP static facades."
+
+# ---------------------------------------------------------------------------
+# FastExcel export abilities
+# ---------------------------------------------------------------------------
+
+[[ability]]
+id = "export.xlsx"
+upstream = "FastExcel::export($path, $callback) to .xlsx"
+status = "covered"
+core = true
+tests = [
+  "crates/laravel-rust-excel-core/tests/conformance.rs::fastexcel_export_xlsx",
+  "conformance/fixtures/fastexcel-export.json#fe-export-basic-xlsx",
+]
+
+[[ability]]
+id = "export.csv"
+upstream = "FastExcel::export($path, $callback) to .csv"
+status = "covered"
+core = true
+tests = [
+  "crates/laravel-rust-excel-core/tests/conformance.rs::fastexcel_export_csv",
+  "conformance/fixtures/fastexcel-export.json#fe-export-basic-csv",
+]
+
+[[ability]]
+id = "export.ods"
+upstream = "FastExcel::export($path) to .ods"
+status = "diverged"
+core = false
+reason = "v0.1.0 covers XLSX and CSV; ODS export returns ExcelError::UnsupportedFeature and is tracked for a future release."
+tests = [
+  "crates/laravel-rust-excel-core/tests/security.rs::encrypted_ole_and_ods_are_rejected",
+]
+
+[[ability]]
+id = "export.callback_and_skip"
+upstream = "FastExcel::export($path, $callback) mapping rows and skipping null/false returns"
+status = "covered"
+core = true
+tests = [
+  "crates/laravel-rust-excel-core/tests/conformance.rs::fastexcel_export_callback_and_skip",
+  "conformance/fixtures/fastexcel-export.json#fe-export-callback-and-skip",
+]
+
+[[ability]]
+id = "export.streaming_generator"
+upstream = "Streaming export from a Generator or LazyCollection without materializing all rows"
+status = "covered"
+core = true
+tests = [
+  "crates/laravel-rust-excel-core/tests/conformance.rs::fastexcel_export_generator_and_limit",
+  "conformance/fixtures/fastexcel-export.json#fe-export-generator-and-limit",
+]
+
+[[ability]]
+id = "export.multi_sheet"
+upstream = "Multi-sheet XLSX export with SheetCollection, named sheets, empty-sheet placeholder, and CSV rejection"
+status = "covered"
+core = true
+tests = [
+  "crates/laravel-rust-excel-core/tests/conformance.rs::fastexcel_export_multi_sheet",
+  "conformance/fixtures/fastexcel-export.json#fe-export-multi-sheet",
+]
+
+[[ability]]
+id = "export.without_headers"
+upstream = "FastExcel::withoutHeaders() omitting the header row on export"
+status = "covered"
+core = true
+tests = [
+  "crates/laravel-rust-excel-core/tests/conformance.rs::fastexcel_export_without_headers",
+  "conformance/fixtures/fastexcel-export.json#fe-export-without-headers",
+]
+
+[[ability]]
+id = "export.transpose"
+upstream = "FastExcel::transpose() pivoting rows and columns on export"
+status = "covered"
+core = false
+tests = [
+  "crates/laravel-rust-excel-core/tests/conformance.rs::fastexcel_export_transpose",
+  "conformance/fixtures/fastexcel-export.json#fe-export-transpose",
+]
+
+[[ability]]
+id = "export.limit_rows"
+upstream = "FastExcel::limitRows(?int $rows) capping exported data rows"
+status = "covered"
+core = false
+tests = [
+  "crates/laravel-rust-excel-core/tests/conformance.rs::fastexcel_export_generator_and_limit",
+  "conformance/fixtures/fastexcel-export.json#fe-export-generator-and-limit",
+]
+
+[[ability]]
+id = "export.hide_columns_prefixed_with"
+upstream = "FastExcel::hideColumnsPrefixedWith(string $prefix = '_') hiding prefixed string keys"
+status = "covered"
+core = false
+tests = [
+  "crates/laravel-rust-excel-core/tests/conformance.rs::fastexcel_export_hide_columns",
+  "conformance/fixtures/fastexcel-export.json#fe-export-hide-columns",
+]
+
+[[ability]]
+id = "export.string_values"
+upstream = "FastExcel::stringValues(bool $enabled = true) writing numeric scalars as text cells"
+status = "covered"
+core = false
+tests = [
+  "crates/laravel-rust-excel-core/tests/conformance.rs::fastexcel_export_string_and_column_format",
+  "conformance/fixtures/fastexcel-export.json#fe-export-string-values-and-column-format",
+]
+
+[[ability]]
+id = "export.column_format"
+upstream = "FastExcel::setColumnFormat(array $formats) per-column 'string'/'number' overrides"
+status = "covered"
+core = false
+tests = [
+  "crates/laravel-rust-excel-core/tests/conformance.rs::fastexcel_export_string_and_column_format",
+  "conformance/fixtures/fastexcel-export.json#fe-export-string-values-and-column-format",
+]
+
+[[ability]]
+id = "export.escape_formulas"
+upstream = "FastExcel::escapeFormulas(bool $enabled = true) preventing formula injection on export"
+status = "covered"
+core = true
+tests = [
+  "crates/laravel-rust-excel-core/tests/conformance.rs::fastexcel_export_escape_formulas",
+  "crates/laravel-rust-excel-core/tests/security.rs::formula_csv_default_escapes_text_and_preserves_numbers",
+  "crates/laravel-rust-excel-core/tests/security.rs::formula_xlsx_default_writes_text_and_preserves_explicit_formulas",
+  "conformance/fixtures/fastexcel-export.json#fe-export-escape-formulas",
+]
+
+[[ability]]
+id = "export.escape_formulas_default"
+upstream = "FastExcel defaults escape_formulas to false and writes raw CSV strings"
+status = "diverged"
+core = true
+reason = "Defaults to escape_formulas = true to neutralize formula injection on CSV and XLSX exports; call escape_formulas(false) or pass explicit Cell::formula values when live formulas are intended."
+tests = [
+  "crates/laravel-rust-excel-core/tests/security.rs::formula_csv_default_escapes_text_and_preserves_numbers",
+  "crates/laravel-rust-excel-core/tests/security.rs::formula_xlsx_default_writes_text_and_preserves_explicit_formulas",
+]
+
+[[ability]]
+id = "export.raw_cells"
+upstream = "Passing pre-built OpenSpout Cell instances with custom types or styles in exported rows"
+status = "covered"
+core = false
+tests = [
+  "crates/laravel-rust-excel-core/tests/conformance.rs::fastexcel_export_styles_and_view",
+  "conformance/fixtures/fastexcel-export.json#fe-export-styles-rtl-options",
+]
+
+[[ability]]
+id = "export.styles"
+upstream = "FastExcel::headerStyle(), rowsStyle(), setHeaderColumnStyles(), setColumnStyles()"
+status = "covered"
+core = true
+tests = [
+  "crates/laravel-rust-excel-core/tests/conformance.rs::fastexcel_export_styles_and_view",
+  "conformance/fixtures/fastexcel-export.json#fe-export-styles-rtl-options",
+]
+
+[[ability]]
+id = "export.auto_size_columns"
+upstream = "FastExcel::autoSizeColumns(bool $enabled = true, float $maxWidth = 60.0, float $minWidth = 0.0)"
+status = "covered"
+core = false
+tests = [
+  "crates/laravel-rust-excel-core/tests/conformance.rs::fastexcel_export_auto_size",
+  "conformance/fixtures/fastexcel-export.json#fe-export-auto-size-columns",
+]
+
+[[ability]]
+id = "export.right_to_left"
+upstream = "FastExcel::rightToLeft(bool $value = true) setting RTL SheetView on XLSX sheets"
+status = "covered"
+core = false
+tests = [
+  "crates/laravel-rust-excel-core/tests/conformance.rs::fastexcel_export_styles_and_view",
+  "conformance/fixtures/fastexcel-export.json#fe-export-styles-rtl-options",
+]
+
+[[ability]]
+id = "export.configure_csv"
+upstream = "FastExcel::configureCsv($delimiter, $enclosure, $encoding, $bom)"
+status = "covered"
+core = true
+tests = [
+  "crates/laravel-rust-excel-core/tests/conformance.rs::fastexcel_export_configure_csv",
+  "conformance/fixtures/fastexcel-export.json#fe-export-configure-csv",
+]
+
+[[ability]]
+id = "export.configure_options_and_writer"
+upstream = "FastExcel::configureOptionsUsing() and configureWriterUsing()"
+status = "covered"
+core = false
+tests = [
+  "crates/laravel-rust-excel-core/tests/conformance.rs::fastexcel_export_styles_and_view",
+  "conformance/fixtures/fastexcel-export.json#fe-export-styles-rtl-options",
+]
+
+[[ability]]
+id = "export.download"
+upstream = "FastExcel::download($path, $callback) returning a Laravel StreamedResponse"
+status = "planned"
+core = true
+
+# ---------------------------------------------------------------------------
+# FastExcel import abilities
+# ---------------------------------------------------------------------------
+
+[[ability]]
+id = "import.xlsx"
+upstream = "FastExcel::import($path, $callback) reading .xlsx files"
+status = "covered"
+core = true
+tests = [
+  "crates/laravel-rust-excel-core/tests/conformance.rs::fastexcel_import_basic",
+  "conformance/fixtures/fastexcel-import.json#fe-import-basic-xlsx",
+]
+
+[[ability]]
+id = "import.csv"
+upstream = "FastExcel::import($path, $callback) reading .csv files with custom delimiter, enclosure, and encoding"
+status = "covered"
+core = true
+tests = [
+  "crates/laravel-rust-excel-core/tests/conformance.rs::fastexcel_import_csv_and_format_sniffing",
+  "conformance/fixtures/fastexcel-import.json#fe-import-csv-and-sniffing",
+]
+
+[[ability]]
+id = "import.ods"
+upstream = "FastExcel::import($path) reading .ods files"
+status = "diverged"
+core = false
+reason = "v0.1.0 covers XLSX and CSV; ODS import returns ExcelError::UnsupportedFeature and is tracked for a future release."
+tests = [
+  "crates/laravel-rust-excel-core/tests/security.rs::encrypted_ole_and_ods_are_rejected",
+]
+
+[[ability]]
+id = "import.uploaded_file_and_sniffing"
+upstream = "FastExcel::import($uploadedFile) accepting UploadedFile and sniffing format without extension"
+status = "planned"
+core = true
+
+[[ability]]
+id = "import.callback_and_skip"
+upstream = "FastExcel::import($path, $callback) mapping rows and skipping null/false returns"
+status = "covered"
+core = true
+tests = [
+  "crates/laravel-rust-excel-core/tests/conformance.rs::fastexcel_import_callback_and_lazy",
+  "conformance/fixtures/fastexcel-import.json#fe-import-callback-and-lazy",
+]
+
+[[ability]]
+id = "import.lazy"
+upstream = "FastExcel::importLazy($path, $callback) streaming rows lazily and rejecting transpose()"
+status = "covered"
+core = true
+tests = [
+  "crates/laravel-rust-excel-core/tests/conformance.rs::fastexcel_import_callback_and_lazy",
+  "conformance/fixtures/fastexcel-import.json#fe-import-callback-and-lazy",
+]
+
+[[ability]]
+id = "import.sheet_selection"
+upstream = "FastExcel::sheet(int|string) selecting a sheet by 1-based index or sheet name"
+status = "covered"
+core = true
+tests = [
+  "crates/laravel-rust-excel-core/tests/conformance.rs::fastexcel_import_sheet_selection_and_context",
+  "conformance/fixtures/fastexcel-import.json#fe-import-sheets-and-context",
+]
+
+[[ability]]
+id = "import.multi_sheet"
+upstream = "FastExcel::importSheets($path, $callback) with withSheetsNames() and withSheetContext()"
+status = "covered"
+core = true
+tests = [
+  "crates/laravel-rust-excel-core/tests/conformance.rs::fastexcel_import_sheet_selection_and_context",
+  "conformance/fixtures/fastexcel-import.json#fe-import-sheets-and-context",
+]
+
+[[ability]]
+id = "import.without_headers"
+upstream = "FastExcel::withoutHeaders() returning positional rows"
+status = "covered"
+core = true
+tests = [
+  "crates/laravel-rust-excel-core/tests/conformance.rs::fastexcel_import_without_headers",
+  "conformance/fixtures/fastexcel-import.json#fe-import-without-headers",
+]
+
+[[ability]]
+id = "import.headers_normalization"
+upstream = "Header deduplication, empty header column_N naming, DateTime header formatting, and row padding/truncation"
+status = "covered"
+core = true
+tests = [
+  "crates/laravel-rust-excel-core/tests/conformance.rs::fastexcel_import_normalizes_headers",
+  "conformance/fixtures/fastexcel-import.json#fe-import-headers-normalization",
+]
+
+[[ability]]
+id = "import.start_row_and_header_row"
+upstream = "FastExcel::startRow(int) and headerRow(?int) for chunked imports and offset headers"
+status = "covered"
+core = true
+tests = [
+  "crates/laravel-rust-excel-core/tests/conformance.rs::fastexcel_import_start_header_limit_rows",
+  "conformance/fixtures/fastexcel-import.json#fe-import-start-header-limit-rows",
+]
+
+[[ability]]
+id = "import.limit_rows"
+upstream = "FastExcel::limitRows(?int) capping imported data rows in eager and lazy imports"
+status = "covered"
+core = true
+tests = [
+  "crates/laravel-rust-excel-core/tests/conformance.rs::fastexcel_import_start_header_limit_rows",
+  "conformance/fixtures/fastexcel-import.json#fe-import-start-header-limit-rows",
+]
+
+[[ability]]
+id = "import.limit_columns"
+upstream = "FastExcel::limitColumns(int|string|null) truncating rows by count or Excel column letters"
+status = "covered"
+core = false
+tests = [
+  "crates/laravel-rust-excel-core/tests/conformance.rs::fastexcel_import_limit_and_only_columns",
+  "conformance/fixtures/fastexcel-import.json#fe-import-limit-and-only-columns",
+]
+
+[[ability]]
+id = "import.only_columns"
+upstream = "FastExcel::onlyColumns(?array) keeping selected columns in order and rejecting empty/duplicates"
+status = "covered"
+core = false
+tests = [
+  "crates/laravel-rust-excel-core/tests/conformance.rs::fastexcel_import_limit_and_only_columns",
+  "conformance/fixtures/fastexcel-import.json#fe-import-limit-and-only-columns",
+]
+
+[[ability]]
+id = "import.transpose"
+upstream = "FastExcel::transpose() pivoting imported rows and columns"
+status = "covered"
+core = false
+tests = [
+  "crates/laravel-rust-excel-core/tests/conformance.rs::fastexcel_import_transpose",
+  "conformance/fixtures/fastexcel-import.json#fe-import-transpose",
+]
+
+[[ability]]
+id = "import.configure_reader_deprecated"
+upstream = "FastExcel::configureReaderUsing(?callable) deprecated no-op in upstream v5"
+status = "diverged"
+core = false
+reason = "Omitted deprecated no-op from upstream v5; configure reader options directly instead."
+
+# ---------------------------------------------------------------------------
+# OpenSpout v5.16.0 core engine abilities
+# ---------------------------------------------------------------------------
+
+[[ability]]
+id = "engine.cell_types"
+upstream = "OpenSpout Cell types (Empty, String, Numeric, Boolean, DateTime, DateInterval, Formula, Error)"
+status = "covered"
+core = true
+tests = [
+  "crates/laravel-rust-excel-core/tests/conformance.rs::xlsx_cell_types_and_literal_formulas",
+  "crates/laravel-rust-excel-core/tests/conformance.rs::xlsx_phonetic_errors_and_iso_dates",
+  "conformance/fixtures/openspout-xlsx.json#xlsx-cell-types-basic",
+  "conformance/fixtures/openspout-xlsx.json#xlsx-phonetic-error-isodate",
+]
+
+[[ability]]
+id = "engine.xlsx_dates"
+upstream = "OpenSpout XLSX 1900 and 1904 date systems, DateInterval durations, ISO-8601 dates, and SHOULD_FORMAT_DATES"
+status = "covered"
+core = true
+tests = [
+  "crates/laravel-rust-excel-core/tests/conformance.rs::xlsx_dates_1900_and_formatting",
+  "crates/laravel-rust-excel-core/tests/conformance.rs::xlsx_dates_1904",
+  "crates/laravel-rust-excel-core/tests/conformance.rs::xlsx_date_intervals",
+  "conformance/fixtures/openspout-xlsx.json#xlsx-dates-1900",
+  "conformance/fixtures/openspout-xlsx.json#xlsx-dates-1904",
+  "conformance/fixtures/openspout-xlsx.json#xlsx-date-intervals",
+]
+
+[[ability]]
+id = "engine.xlsx_shared_and_inline_strings"
+upstream = "OpenSpout XLSX shared strings table, inline strings, SHOULD_USE_INLINE_STRINGS, and skipping phonetic <rPh> runs"
+status = "covered"
+core = true
+tests = [
+  "crates/laravel-rust-excel-core/tests/conformance.rs::xlsx_shared_strings",
+  "crates/laravel-rust-excel-core/tests/conformance.rs::xlsx_phonetic_errors_and_iso_dates",
+  "conformance/fixtures/openspout-xlsx.json#xlsx-shared-strings",
+  "conformance/fixtures/openspout-xlsx.json#xlsx-phonetic-error-isodate",
+]
+
+[[ability]]
+id = "engine.xlsx_styles"
+upstream = "OpenSpout Style (font, color, fill, border, alignment, wrap, rotation, shrink, number format) and Color helpers"
+status = "covered"
+core = true
+tests = [
+  "crates/laravel-rust-excel-core/tests/conformance.rs::xlsx_styles_and_colors",
+  "conformance/fixtures/openspout-xlsx.json#xlsx-styles-full",
+]
+
+[[ability]]
+id = "engine.xlsx_sheets_and_layout"
+upstream = "OpenSpout multi-sheet workbooks, sheet name validation, visibility, column widths/hidden/outline, SheetView, AutoFilter, mergeCells, and workbook Properties"
+status = "covered"
+core = true
+tests = [
+  "crates/laravel-rust-excel-core/tests/conformance.rs::xlsx_multi_sheet_and_name_validation",
+  "crates/laravel-rust-excel-core/tests/conformance.rs::xlsx_layout_and_metadata",
+  "conformance/fixtures/openspout-xlsx.json#xlsx-multi-sheet",
+  "conformance/fixtures/openspout-xlsx.json#xlsx-layout-and-metadata",
+]
+
+[[ability]]
+id = "engine.xlsx_preserve_empty_rows"
+upstream = "OpenSpout SHOULD_PRESERVE_EMPTY_ROWS on XLSX and CSV readers"
+status = "covered"
+core = false
+tests = [
+  "crates/laravel-rust-excel-core/tests/conformance.rs::xlsx_sparse_and_empty_rows",
+  "crates/laravel-rust-excel-core/tests/conformance.rs::csv_preserve_empty_rows",
+  "conformance/fixtures/openspout-xlsx.json#xlsx-sparse-empty-rows",
+  "conformance/fixtures/openspout-csv.json#csv-preserve-empty-rows",
+]
+
+[[ability]]
+id = "engine.csv_streaming"
+upstream = "OpenSpout streaming CSV reader and writer (delimiter, enclosure, BOM, EOL, encoding conversion)"
+status = "covered"
+core = true
+tests = [
+  "crates/laravel-rust-excel-core/tests/conformance.rs::csv_bom_and_rfc4180_quoting",
+  "crates/laravel-rust-excel-core/tests/conformance.rs::csv_custom_delimiter_enclosure_and_eol",
+  "crates/laravel-rust-excel-core/tests/conformance.rs::csv_encodings",
+  "conformance/fixtures/openspout-csv.json#csv-basic-bom-quoting",
+  "conformance/fixtures/openspout-csv.json#csv-custom-delimiter-enclosure",
+  "conformance/fixtures/openspout-csv.json#csv-encodings",
+]
+
+[[ability]]
+id = "engine.xlsx_encryption"
+upstream = "OpenSpout password-protected XLSX encryption and decryption (ECMA-376 Agile Encryption / CFB)"
+status = "diverged"
+core = false
+reason = "Password-encrypted OOXML/CFB containers are not implemented in v0.1.0 and return ExcelError::UnsupportedFeature; tracked for a future release."
+tests = [
+  "crates/laravel-rust-excel-core/tests/security.rs::encrypted_ole_and_ods_are_rejected",
+]
+
+[[ability]]
+id = "engine.xlsx_data_validation_and_comments"
+upstream = "OpenSpout XLSX data validation rules, cell comments, and ImageCell"
+status = "diverged"
+core = false
+reason = "XLSX data validation rules, cell comments, and embedded images are not implemented in v0.1.0; tracked for a future release."
