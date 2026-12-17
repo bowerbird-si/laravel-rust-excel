@@ -16,7 +16,7 @@ authors.workspace = true
 
 [dependencies]
 laravel-rust.workspace = true
-laravel-rust-excel-core = { version = "0.1.0", path = "../laravel-rust-excel-core" }
+laravel-rust-excel-core = { version = "0.2.0", path = "../laravel-rust-excel-core" }
 tempfile.workspace = true
 thiserror.workspace = true
 tokio = { version = "1", features = ["fs", "io-util"] }

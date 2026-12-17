@@ -5,7 +5,7 @@ Install `laravel-rust-excel`, register `FastExcelServiceProvider`, and export an
 ## Prerequisites
 
 - Rust 1.99 or newer (edition 2024)
-- A Laravel for Rust 0.3 application (or use `laravel-rust-excel-core` on its own for CLI tools and workers)
+- A Laravel for Rust 0.4 application (or use `laravel-rust-excel-core` on its own for CLI tools and workers)
 
 ## Install
 

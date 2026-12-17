@@ -12,7 +12,7 @@ It pairs a framework-free streaming OOXML/CSV engine (`laravel-rust-excel-core`)
 
 ```toml
 [dependencies]
-laravel-rust-excel = "0.1"
+laravel-rust-excel = "0.2"
 ```
 
 ```rust
@@ -85,7 +85,7 @@ See the [guide](https://github.com/bowerbird-si/laravel-rust-excel/blob/main/doc
 <!-- kit:compatibility -->
 | Crate | Framework | Lowest supported | Latest tested | MSRV |
 | --- | --- | --- | --- | --- |
-| `laravel-rust-excel` | `laravel-rust` 0.3 | 0.3.0 | 0.3.0 | 1.99 |
+| `laravel-rust-excel` | `laravel-rust` 0.4 | 0.4.0 | 0.4.0 | 1.99 |
 | `laravel-rust-excel-core` | none | — | — | 1.99 |
 <!-- /kit:compatibility -->
 
