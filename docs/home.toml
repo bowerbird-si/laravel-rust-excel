@@ -1,6 +1,6 @@
 tagline = "Rust port of rap2hpoutre/fast-excel and openspout/openspout: streaming XLSX and CSV import and export for Laravel."
 lead = "Streams worksheet rows and CSV lines without buffering whole files, while bounding shared strings, styles, staging files, and materialized rows via ReaderLimits. Ships a framework-free core crate alongside a Laravel adapter with UploadedFile sniffing and streamed downloads, neutralizes formula injection by default, and enforces ZIP bomb and XXE limits. Verified against 38 PHP-generated fixtures."
-install = "cargo add laravel-rust-excel@0.1"
+install = "cargo add laravel-rust-excel@0.3"
 
 [[feature]]
 title = "Streaming XLSX and CSV engine"

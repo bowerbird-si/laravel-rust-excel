@@ -1,7 +1,7 @@
 # laravel-rust-excel
 
 <!-- kit:badges -->
-[![CI](https://img.shields.io/github/actions/workflow/status/bowerbird-si/laravel-rust-excel/ci.yml?branch=main&style=flat&logo=githubactions&logoColor=white&label=CI)](https://github.com/bowerbird-si/laravel-rust-excel/actions/workflows/ci.yml) [![status: alpha](https://img.shields.io/badge/status-alpha-orange?style=flat)](#status-and-licence) [![crates.io](https://img.shields.io/crates/v/laravel-rust-excel?style=flat&logo=rust&label=crates.io)](https://crates.io/crates/laravel-rust-excel) [![docs.rs](https://img.shields.io/docsrs/laravel-rust-excel?style=flat&logo=docsdotrs&label=docs.rs)](https://docs.rs/laravel-rust-excel) [![PHP parity: full](https://img.shields.io/badge/parity-full%20%C2%B7%2038%20fixtures-brightgreen?style=flat&logo=php)](#php-parity) [![MSRV 1.99](https://img.shields.io/badge/MSRV-1.99-blue?style=flat&logo=rust)](#compatibility) [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue?style=flat)](LICENSE)
+[![CI](https://img.shields.io/github/actions/workflow/status/bowerbird-si/laravel-rust-excel/ci.yml?branch=main&style=flat&logo=githubactions&logoColor=white&label=CI)](https://github.com/bowerbird-si/laravel-rust-excel/actions/workflows/ci.yml) [![status: alpha](https://img.shields.io/badge/status-alpha-orange?style=flat)](#status-and-licence) [![crates.io](https://img.shields.io/crates/v/laravel-rust-excel?style=flat&logo=rust&label=crates.io)](https://crates.io/crates/laravel-rust-excel) [![docs.rs](https://img.shields.io/docsrs/laravel-rust-excel?style=flat&logo=docsdotrs&label=docs.rs)](https://docs.rs/laravel-rust-excel) [![PHP parity: full](https://img.shields.io/badge/parity-full%20%C2%B7%2038%20fixtures-brightgreen?style=flat&logo=php)](#php-parity) [![MSRV 1.99](https://img.shields.io/badge/MSRV-1.99-blue?style=flat&logo=rust)](#compatibility) [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue?style=flat)](LICENSE) [![Discord](https://img.shields.io/badge/community-Discord-5865F2?style=flat&logo=discord)](https://bowerbird.si/community)
 <!-- /kit:badges -->
 
 Rust port of [`rap2hpoutre/fast-excel`](https://github.com/rap2hpoutre/fast-excel) and [`openspout/openspout`](https://github.com/openspout/openspout): streaming XLSX and CSV import, export, and HTTP downloads for Laravel for Rust.
@@ -12,7 +12,7 @@ It pairs a framework-free streaming OOXML/CSV engine (`laravel-rust-excel-core`)
 
 ```toml
 [dependencies]
-laravel-rust-excel = "0.2"
+laravel-rust-excel = "0.3"
 ```
 
 ```rust
@@ -85,7 +85,7 @@ See the [guide](https://github.com/bowerbird-si/laravel-rust-excel/blob/main/doc
 <!-- kit:compatibility -->
 | Crate | Framework | Lowest supported | Latest tested | MSRV |
 | --- | --- | --- | --- | --- |
-| `laravel-rust-excel` | `laravel-rust` 0.4 | 0.4.0 | 0.4.0 | 1.99 |
+| `laravel-rust-excel` | `laravel-rust` 0.5 | 0.5.0 | 0.5.0 | 1.99 |
 | `laravel-rust-excel-core` | none | — | — | 1.99 |
 <!-- /kit:compatibility -->
 
